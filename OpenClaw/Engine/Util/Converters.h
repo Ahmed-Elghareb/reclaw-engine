@@ -1188,40 +1188,71 @@ inline TiXmlElement* WwdObjectToXml(WwdObject* wwdObject, std::string& imagesRoo
             projectileProto = ActorPrototype_Level14_FireProjectile_Left;
             projectileSpawnOffset.Set(0, 0);
         }
-        else if (imageSet.find("UP") != std::string::npos)
+        else if (imageSet.find("PUFFDARTUP") != std::string::npos)
         {
             shootAnim = "puffdartup";
             projectileProto = ActorPrototype_Level9_DartProjectile_Up;
             projectileSpawnOffset.Set(0, 0);
         }
-        else if (imageSet.find("DOWN") != std::string::npos)
+        else if (imageSet.find("PUFFDARTDOWN") != std::string::npos)
         {
             shootAnim = "puffdartdown";
             projectileProto = ActorPrototype_Level9_DartProjectile_Down;
             projectileSpawnOffset.Set(0, 0);
         }
-        else if (imageSet.find("RIGHT") != std::string::npos)
+        else if (imageSet.find("PUFFDARTRIGHT") != std::string::npos)
         {
             shootAnim = "puffdartright";
             projectileProto = ActorPrototype_Level9_DartProjectile_Right;
             projectileSpawnOffset.Set(0, 0); 
         }
-        else if (imageSet.find("LEFT") != std::string::npos)
+        else if (imageSet.find("PUFFDARTLEFT") != std::string::npos)
         {
             shootAnim = "puffdartleft";
             projectileProto = ActorPrototype_Level9_DartProjectile_Left;
             projectileSpawnOffset.Set(0, 0);
         }
 
-        // Custom maps can use arbitrary images here. Reject an unknown shooter
-        // before passing ActorPrototype_None to EnumToString_ActorPrototype.
-        if (projectileProto == ActorPrototype_None)
+        // A custom TProjectile may use a prop (or no image) instead of a
+        // shooter animation. CLAW.EXE 0x49bb6c and 0x49c264 use keypad
+        // directions, independently of the picture selected for the bullet.
+        const bool directShot = isCustomLevel && projectileProto == ActorPrototype_None;
+        if (directShot)
         {
-            LOG_WARNING("NOT LOADED: TProjectile (unsupported image set: " + imageSet + ")");
-            return NULL;
+            switch (wwdObject->direction)
+            {
+                case 2: projectileProto = ActorPrototype_Level9_DartProjectile_Down; break;
+                case 6: projectileProto = ActorPrototype_Level9_DartProjectile_Right; break;
+                case 8: projectileProto = ActorPrototype_Level9_DartProjectile_Up; break;
+                case 0: // Unspecified defaults to left.
+                case 4: projectileProto = ActorPrototype_Level9_DartProjectile_Left; break;
+                default:
+                    // The Death's Footpath uses 5 (no cardinal direction) with
+                    // frame 2, the left arrow. Recover from the frame if possible.
+                    LOG_WARNING("TProjectile direction inferred from frame for direction " + ToStr(wwdObject->direction));
+                    switch (wwdObject->userValue1)
+                    {
+                        case 1: projectileProto = ActorPrototype_Level9_DartProjectile_Right; break;
+                        case 3: projectileProto = ActorPrototype_Level9_DartProjectile_Down; break;
+                        case 4: projectileProto = ActorPrototype_Level9_DartProjectile_Up; break;
+                        default: projectileProto = ActorPrototype_Level9_DartProjectile_Left; break;
+                    }
+                    break;
+            }
+            shootAnim = "NONE";
+            projectileSpawnOffset.Set(0, 0);
+            // The invisible emitter needs a body even without a render image.
+            xmlOverrideList.push_back(XmlNodeOverride("Actor.PhysicsComponent.CollisionSize", "width", 1, "height", 1));
         }
+        if (projectileProto == ActorPrototype_None) return NULL;
 
-        Point triggerSize(wwdObject->maxX - wwdObject->minX, wwdObject->maxY - wwdObject->minY);
+        Point triggerSize(double(wwdObject->maxX) - wwdObject->minX, double(wwdObject->maxY) - wwdObject->minY);
+        if (directShot && !triggerSize.IsZeroXY())
+        {
+            // A line trigger is valid in WWD but a zero-area physics box is not.
+            triggerSize.x = std::max(1.0, std::abs((double)triggerSize.x));
+            triggerSize.y = std::max(1.0, std::abs((double)triggerSize.y));
+        }
         Point triggerAreaOffset(
             ((wwdObject->maxX + wwdObject->minX) / 2) - actorPosition.x, 
             ((wwdObject->maxY + wwdObject->minY) / 2) - actorPosition.y);
@@ -1247,7 +1278,26 @@ inline TiXmlElement* WwdObjectToXml(WwdObject* wwdObject, std::string& imagesRoo
         xmlOverrideList.push_back(XmlNodeOverride("Actor.ProjectileSpawnerComponent.TriggerAreaSize", "width", triggerSize.x, "height", triggerSize.y));
         xmlOverrideList.push_back(XmlNodeOverride("Actor.ProjectileSpawnerComponent.TriggerAreaOffset", "x", triggerAreaOffset.x, "y", triggerAreaOffset.y));
         
-        return ActorTemplates::CreateXmlData_Actor(actorProto, xmlOverrideList);
+        TiXmlElement* shooter = ActorTemplates::CreateXmlData_Actor(actorProto, xmlOverrideList);
+        if (directShot && shooter)
+        {
+            if (auto* animation = shooter->FirstChildElement("AnimationComponent"))
+                shooter->RemoveChild(animation);
+            // 0x49c17c: userValue2 chooses a cycling set, otherwise userValue1
+            // indexes a single PID. Keep a directional dart if the level lacks it.
+            std::string folder = "/LEVEL" + ToStr(levelNumber) + "/IMAGES/PROJECTILES";
+            const bool cycle = wwdObject->userValue2 != 0;
+            if (cycle) folder += "/" + ToStr(wwdObject->userValue2);
+            for (const auto& file : g_pApp->GetResourceCache()->GetAllFilesInDirectory(folder.c_str()))
+            {
+                if (!WildcardMatch("*.pid", file.c_str())) continue;
+                if (!cycle && WwdPictureNumber(file) != wwdObject->userValue1) continue;
+                auto* component = shooter->FirstChildElement("ProjectileSpawnerComponent");
+                component->SetAttribute("projectileImage", cycle ? (folder + "/*.PID").c_str() : file.c_str());
+                break;
+            }
+        }
+        return shooter;
     }
     else if (logic == "LavaGeyser" || logic == "LavaMouth" || logic == "LavaHand")
     {

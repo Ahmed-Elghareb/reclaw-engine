@@ -1213,8 +1213,13 @@ inline TiXmlElement* WwdObjectToXml(WwdObject* wwdObject, std::string& imagesRoo
             projectileSpawnOffset.Set(0, 0);
         }
 
-        assert(!shootAnim.empty());
-        assert(projectileProto != ActorPrototype_None);
+        // Custom maps can use arbitrary images here. Reject an unknown shooter
+        // before passing ActorPrototype_None to EnumToString_ActorPrototype.
+        if (projectileProto == ActorPrototype_None)
+        {
+            LOG_WARNING("NOT LOADED: TProjectile (unsupported image set: " + imageSet + ")");
+            return NULL;
+        }
 
         Point triggerSize(wwdObject->maxX - wwdObject->minX, wwdObject->maxY - wwdObject->minY);
         Point triggerAreaOffset(

@@ -2241,6 +2241,27 @@ namespace ActorTemplates
         return CreateAndReturnActor(CreateXmlData_ProjectileActor(proto, position, dir, sourceActorId));
     }
 
+    StrongActorPtr CreateActor_WwdProjectile(ActorPrototype proto, const Point& position, int sourceActorId, const std::string& imagePath)
+    {
+        auto* actor = CreateXmlData_ProjectileActor(proto, position, Direction_Right, sourceActorId);
+        // No animated muzzle on these traps. Start at the WWD coordinates
+        // without the wall shooter's 45 px displacement on the first tick.
+        DO_AND_CHECK(SetTiXmlNode2Attribute(actor, "Actor.PhysicsComponent.PositionOffset", "x", 0, "y", 0));
+        if (!imagePath.empty())
+        {
+            DO_AND_CHECK(SetTiXmlNodeValue(actor, "Actor.ActorRenderComponent.ImagePath", imagePath));
+            if (imagePath.find('*') != std::string::npos)
+            {
+                auto* animation = new TiXmlElement("AnimationComponent");
+                auto* cycle = new TiXmlElement("Animation");
+                cycle->SetAttribute("type", "cycle100");
+                animation->LinkEndChild(cycle);
+                actor->LinkEndChild(animation);
+            }
+        }
+        return CreateAndReturnActor(actor);
+    }
+
     StrongActorPtr CreateActor_StaticImage(ActorPrototype proto, const Point& position, const std::string& imagePath, const AnimationDef& aniDef)
     {
         return CreateAndReturnActor(CreateXmlData_StaticImage(proto, position, imagePath, aniDef));

@@ -17,7 +17,7 @@ android {
         applicationId 'org.reclaw.game'
         minSdk 21
         targetSdk 34
-        versionCode (System.getenv('RECLAW_VERSION_CODE') ?: '7').toInteger()
+        versionCode = (System.getenv('RECLAW_VERSION_CODE') ?: '7').toInteger()
         versionName '0.4.1-alpha'
         externalNativeBuild {
             cmake {

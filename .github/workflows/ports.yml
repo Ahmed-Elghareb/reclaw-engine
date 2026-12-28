@@ -786,11 +786,29 @@ jobs:
           sudo apt-get install -y --no-install-recommends zip
       - name: Dependencies
         run: platform/android/fetch-deps.sh
-      - name: Build
+      - name: Build and verify signed APK
         working-directory: platform/android
+        env:
+          SIGNING_KEY: ${{ secrets.RECLAW_ANDROID_JKS }}
+          RECLAW_SIGN_PASSWORD: ${{ secrets.RECLAW_ANDROID_PASSWORD }}
         run: |
+          set -euo pipefail
+          : "${SIGNING_KEY:?Run platform/android/setup-signing.ps1 first}"
+          : "${RECLAW_SIGN_PASSWORD:?Missing RECLAW_ANDROID_PASSWORD}"
+          export RECLAW_VERSION_CODE=$((GITHUB_RUN_NUMBER + 6))
+          export RECLAW_KEYSTORE="$(mktemp "$RUNNER_TEMP/reclaw.XXXXXXXX")"
+          trap 'rm -f "$RECLAW_KEYSTORE"' EXIT
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$RECLAW_KEYSTORE"
+          unset SIGNING_KEY
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/reclaw-cert.txt"
+          expected=$(keytool -exportcert -alias reclaw -keystore "$RECLAW_KEYSTORE" -storepass:env RECLAW_SIGN_PASSWORD | sha256sum | cut -d' ' -f1)
+          grep -Fx "Signer #1 certificate SHA-256 digest: $expected" "$RUNNER_TEMP/reclaw-cert.txt"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/reclaw-badging.txt"
+          grep -F "package: name='org.reclaw.game' versionCode='$RECLAW_VERSION_CODE'" "$RUNNER_TEMP/reclaw-badging.txt"
       - name: Package
         run: |
           mkdir -p dist

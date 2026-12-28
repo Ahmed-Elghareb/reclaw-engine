@@ -2,8 +2,8 @@ $ErrorActionPreference = 'Stop'
 $repo = 'eHerbaciarz/reclaw-engine'
 $folder = Join-Path $HOME '.reclaw-signing'
 $file = Join-Path $folder 'reclaw-release.jks'
-$names = gh secret list --repo $repo --limit 1000 --json name --jq '.[].name'
-if ($LASTEXITCODE) { throw 'Check gh auth login and repository secret permissions.' }
+$names = gh secret list --repo $repo --json name --jq '.[].name'
+if ($LASTEXITCODE) { throw 'gh secret list failed. See the GitHub CLI error above.' }
 if ($names -contains 'RECLAW_ANDROID_JKS') { throw 'Signing key already configured. Never replace it automatically.' }
 if (($names -contains 'RECLAW_ANDROID_PASSWORD') -and !(Test-Path -LiteralPath $file)) { throw 'Restore the existing keystore first.' }
 New-Item -ItemType Directory -Force -Path $folder | Out-Null

@@ -15,6 +15,7 @@
 #include "../../Platform/Input/BlockingInput.h"
 #include "../../Platform/Input/PadMouse.h"
 #include "../../Race/RaceUi.h"
+#include "../../UserInterface/GameFont.h"
 #include "../../UserInterface/Lang.h"
 #include "../../UserInterface/SecondScreen.h"
 #include "../../UserInterface/Subtitles.h"
@@ -84,6 +85,7 @@ namespace
         SDL_Renderer* r;
         TTF_Font* font = nullptr;
         int w = 0, h = 0, px = 0;
+        int shadow = 0;        // px down and right; 0: none
         struct Text { SDL_Texture* tex = nullptr; int w = 0, h = 0; };
         std::map<std::string, Text> texts;
 
@@ -91,6 +93,9 @@ namespace
         {
             SDL_GetRendererOutputSize(r, &w, &h);
             px = std::max(11, h / 24);
+            // As in the menus (Options > Graphics > Font): Shaded and ReClaw
+            // have a shadow, Classic has none
+            if (MenuFont::IsShaded() || MenuFont::IsReclaw()) shadow = std::max(1, px / 10);
             if (TTF_WasInit() || TTF_Init() == 0) font = TTF_OpenFont(Lang::TextFont().c_str(), px);
         }
         ~Painter()
@@ -122,6 +127,16 @@ namespace
             }
             if (!it->second.tex) return;
             SDL_Rect dst = { x, middleY - it->second.h / 2, it->second.w, it->second.h };
+            if (shadow > 0)
+            {
+                // the same letters in black, drawn first
+                const SDL_Rect under = { dst.x + shadow, dst.y + shadow, dst.w, dst.h };
+                SDL_SetTextureColorMod(it->second.tex, 0, 0, 0);
+                SDL_SetTextureAlphaMod(it->second.tex, 210);
+                SDL_RenderCopy(r, it->second.tex, NULL, &under);
+                SDL_SetTextureColorMod(it->second.tex, 255, 255, 255);
+                SDL_SetTextureAlphaMod(it->second.tex, 255);
+            }
             SDL_RenderCopy(r, it->second.tex, NULL, &dst);
         }
         // > (opens a page), from rectangles: the fonts lack it

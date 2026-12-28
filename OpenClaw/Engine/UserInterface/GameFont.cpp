@@ -2830,7 +2830,8 @@ namespace MenuFont
     bool IsShaded()
     {
         static int s_Shaded = -1;
-        if (s_Shaded < 0) s_Shaded = PortSettings::GetInt("menu_font_shadow", 0) != 0 ? 1 : 0;
+        // (Captain Claw fork: on until the player picks another font)
+        if (s_Shaded < 0) s_Shaded = PortSettings::GetInt("menu_font_shadow", 1) != 0 ? 1 : 0;
         return !IsReclaw() && PortSettings::GetInt("menu_font_shadow", s_Shaded) != 0;
     }
 

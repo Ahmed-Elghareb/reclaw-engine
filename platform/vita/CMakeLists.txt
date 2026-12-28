@@ -25,7 +25,7 @@ endif()
 project(ClawVita C CXX)
 include("${VITASDK}/share/vita.cmake" REQUIRED)
 
-set(VITA_APP_NAME "ReClaw")
+set(VITA_APP_NAME "Captain Claw")
 set(VITA_TITLEID  "RCLW00001")
 set(VITA_VERSION  "00.30")
 # Memory for the game (newlib heap) is set in Engine/Platform/Platform.cpp.
@@ -64,12 +64,25 @@ vita_create_self(eboot.bin openclaw UNSAFE)
 set(BUNDLE "${CMAKE_BINARY_DIR}/bundle")
 openclaw_stage_bundle(openclaw_bundle "${BUNDLE}" "${CMAKE_CURRENT_LIST_DIR}/config.xml")
 
+# Pictures of the home screen and the launch page: platform/vita/branding/ when it
+# has them (scripts/vita_branding.py makes them; not in the repository), else
+# ReClaw's own from sce_sys/.
+set(VITA_BRANDING "${CMAKE_CURRENT_LIST_DIR}/branding")
+set(VITA_ICON "${CMAKE_CURRENT_LIST_DIR}/sce_sys/icon0.png")
+set(VITA_BG "${CMAKE_CURRENT_LIST_DIR}/sce_sys/livearea/contents/bg.png")
+set(VITA_STARTUP "${CMAKE_CURRENT_LIST_DIR}/sce_sys/livearea/contents/startup.png")
+if (EXISTS "${VITA_BRANDING}/icon0.png" AND EXISTS "${VITA_BRANDING}/bg.png" AND EXISTS "${VITA_BRANDING}/startup.png")
+    set(VITA_ICON "${VITA_BRANDING}/icon0.png")
+    set(VITA_BG "${VITA_BRANDING}/bg.png")
+    set(VITA_STARTUP "${VITA_BRANDING}/startup.png")
+endif()
+
 vita_create_vpk(reclaw.vpk ${VITA_TITLEID} eboot.bin
     VERSION ${VITA_VERSION}
     NAME ${VITA_APP_NAME}
-    FILE ${CMAKE_CURRENT_LIST_DIR}/sce_sys/icon0.png sce_sys/icon0.png
-    FILE ${CMAKE_CURRENT_LIST_DIR}/sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png
-    FILE ${CMAKE_CURRENT_LIST_DIR}/sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png
+    FILE ${VITA_ICON} sce_sys/icon0.png
+    FILE ${VITA_BG} sce_sys/livearea/contents/bg.png
+    FILE ${VITA_STARTUP} sce_sys/livearea/contents/startup.png
     FILE ${CMAKE_CURRENT_LIST_DIR}/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml
     FILE ${BUNDLE}/config.xml config.xml
     FILE ${BUNDLE}/ASSETS.ZIP ASSETS.ZIP

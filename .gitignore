@@ -118,3 +118,9 @@ build-windows/
 scripts/test_switch.json
 build-linux/
 scripts/test_ps2.json
+
+# Captain Claw fork: the original game's data, artwork made from it, packages
+platform/vita/branding/
+*.[Rr][Ee][Zz]
+*.[Ff][Ee][Cc]
+*.vpk

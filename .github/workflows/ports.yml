@@ -5,6 +5,8 @@ name: ReClaw ports (Linux, macOS, Windows, Vita, 3DS, Wii U, PS3, PS4, PS2, Drea
 
 on:
   push:
+    branches-ignore:
+      - captain-claw     # (Captain Claw fork: only vita.yml)
     paths:
       - 'OpenClaw/**'
       - 'libwap/**'

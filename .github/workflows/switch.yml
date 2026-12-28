@@ -5,6 +5,7 @@ on:
     branches-ignore:
       - claw-ps2         # (PS2 quick tests: only ports.yml's PS2 job)
       - claw-dreamcast   # (Dreamcast quick tests: only ports.yml's Dreamcast job)
+      - captain-claw     # (Captain Claw fork: only vita.yml)
     paths:
       - 'OpenClaw/**'
       - 'libwap/**'

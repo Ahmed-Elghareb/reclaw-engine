@@ -1,0 +1,72 @@
+name: Vita
+
+# Captain Claw fork: only the PS Vita package (ports.yml builds every platform).
+# The steps are those of the "vita" job in ports.yml.
+on:
+  push:
+    branches:
+      - captain-claw
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
+      - 'scripts/vita_branding.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vita:
+    name: PlayStation Vita (.vpk)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: vitasdk/vitasdk:latest
+      options: --user root
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools and libraries
+        run: |
+          (apk add --no-cache bash git python3 zip cmake make 2>/dev/null || \
+           (apt-get update && apt-get install -y --no-install-recommends bash git python3 zip cmake make)) || true
+          vdpm zlib || true
+          platform/deps/fetch.sh
+      - name: FFmpeg for the remastered movies (optional)
+        run: |
+          # Without it the game plays .mpg movies only
+          if bash scripts/build_ffmpeg_min.sh vita /tmp/ffmpeg-vita > /tmp/ffmpeg-vita.log 2>&1; then
+            echo "RECLAW_FFMPEG=/tmp/ffmpeg-vita" >> "$GITHUB_ENV"
+          else
+            echo "::warning::FFmpeg not built - this build plays .mpg movies only"
+            tail -n 40 /tmp/ffmpeg-vita.log
+          fi
+      - name: Build
+        run: |
+          cmake -S platform/vita -B build-vita -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-vita -j"$(nproc)"
+          mkdir -p dist
+          cp build-vita/reclaw.vpk dist/captain-claw-build.vpk
+      - name: Check the package
+        run: |
+          python3 - dist/captain-claw-build.vpk <<'PY'
+          import sys, zipfile
+          vpk = zipfile.ZipFile(sys.argv[1])
+          assert vpk.testzip() is None, "damaged package"
+          names = set(vpk.namelist())
+          for name in ("eboot.bin", "config.xml", "ASSETS.ZIP", "sce_sys/param.sfo", "sce_sys/icon0.png"):
+              assert name in names, name + " is missing"
+          sfo = vpk.read("sce_sys/param.sfo")
+          assert b"Captain Claw\0" in sfo, "wrong name in param.sfo"
+          assert b"RCLW00001\0" in sfo, "wrong app ID in param.sfo"
+          print(f"::notice::{len(names)} files, eboot.bin {vpk.getinfo('eboot.bin').file_size} bytes")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captain-claw-vita
+          path: dist/
+          if-no-files-found: error

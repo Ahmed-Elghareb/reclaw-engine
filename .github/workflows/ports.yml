@@ -17,6 +17,7 @@ on:
       - 'platform/**'
       - 'scripts/make_reclaw_tree.sh'
       - 'scripts/stage_bundle.sh'
+      - 'scripts/build_ffmpeg_min.sh'
       - '.github/workflows/ports.yml'
   workflow_dispatch:
 
@@ -788,11 +789,36 @@ jobs:
           sudo apt-get install -y --no-install-recommends zip
       - name: Dependencies
         run: platform/android/fetch-deps.sh
-      - name: Build
+      - name: Android movie codecs (Xvid/MP3 and H.264/AAC)
+        run: bash platform/android/build-movies.sh
+      - name: Build unsigned release
         working-directory: platform/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          RECLAW_VERSION_CODE=$((GITHUB_RUN_NUMBER + 6)) ./gradlew --no-daemon assembleRelease
+      - name: Sign and verify Android release
+        working-directory: platform/android/app/build/outputs/apk/release
+        env:
+          SIGNING_KEY: ${{ secrets.RECLAW_ANDROID_JKS }}
+          RECLAW_SIGN_PASSWORD: ${{ secrets.RECLAW_ANDROID_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${SIGNING_KEY:?Missing RECLAW_ANDROID_JKS}"
+          : "${RECLAW_SIGN_PASSWORD:?Missing RECLAW_ANDROID_PASSWORD}"
+          ks="$(mktemp "$RUNNER_TEMP/reclaw.XXXXXXXX")"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$ks"
+          unset SIGNING_KEY
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          "$tools/apksigner" sign --ks "$ks" --ks-type JKS --ks-key-alias reclaw \
+            --ks-pass env:RECLAW_SIGN_PASSWORD --key-pass env:RECLAW_SIGN_PASSWORD \
+            --out app-release.apk app-release-unsigned.apk
+          unset RECLAW_SIGN_PASSWORD
+          "$tools/apksigner" verify --print-certs app-release.apk > "$RUNNER_TEMP/reclaw-cert.txt"
+          expected=8f382bd71ffae0e7330bbff7060c5b7a80382ccf724f6d245a830df846b1f7c1
+          grep -Fxi "Signer #1 certificate SHA-256 digest: $expected" "$RUNNER_TEMP/reclaw-cert.txt"
+          "$tools/aapt" dump badging app-release.apk > "$RUNNER_TEMP/reclaw-badging.txt"
+          grep -F "package: name='org.reclaw.game' versionCode='$((GITHUB_RUN_NUMBER + 6))'" "$RUNNER_TEMP/reclaw-badging.txt"
       - name: Package
         run: |
           mkdir -p dist

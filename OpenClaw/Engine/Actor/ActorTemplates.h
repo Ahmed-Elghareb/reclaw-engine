@@ -168,6 +168,7 @@ namespace ActorTemplates
 
     StrongActorPtr CreateActor(ActorPrototype proto, const Point& position);
     StrongActorPtr CreateActor_Projectile(ActorPrototype proto, const Point& position, Direction dir, int sourceActorId);
+    StrongActorPtr CreateActor_WwdProjectile(ActorPrototype proto, const Point& position, int sourceActorId, const std::string& imagePath);
 
     StrongActorPtr CreateActor_StaticImage(ActorPrototype proto, const Point& position, const std::string& imagePath, const AnimationDef& aniDef);
 

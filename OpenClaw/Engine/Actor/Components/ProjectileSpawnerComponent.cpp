@@ -27,6 +27,7 @@ bool ProjectileSpawnerComponent::VInit(TiXmlElement* pData)
     assert(pData != NULL);
 
     m_Properties.LoadFromXml(pData, true);
+    if (const char* path = pData->Attribute("projectileImage")) m_ProjectileImage = path;
 
     m_StartDelayLeft = m_Properties.startSpawnDelay;
 
@@ -43,12 +44,12 @@ void ProjectileSpawnerComponent::VPostInit()
     m_pAnimationComponent = 
         MakeStrongPtr(m_pOwner->GetComponent<AnimationComponent>()).get();
     m_pARC = m_pOwner->GetRawComponent<ActorRenderComponent>(true);
-    assert(m_pAnimationComponent != NULL);
+    assert(m_pAnimationComponent || m_Properties.fireAnim == "NONE");
 
     if (m_Properties.idleAnim == "INVISIBLE")
     {
         m_pARC->SetVisible(false);
-        m_pAnimationComponent->PauseAnimation();
+        if (m_pAnimationComponent) m_pAnimationComponent->PauseAnimation();
     }
     else
     {
@@ -59,7 +60,7 @@ void ProjectileSpawnerComponent::VPostInit()
         MakeStrongPtr(m_pOwner->GetComponent<TriggerComponent>());
     assert(pTriggerComponent != nullptr);
 
-    m_pAnimationComponent->AddObserver(this);
+    if (m_pAnimationComponent) m_pAnimationComponent->AddObserver(this);
     pTriggerComponent->AddObserver(this);
 }
 
@@ -150,11 +151,11 @@ void ProjectileSpawnerComponent::SpawnProjectile()
     {
         // Spawn the projectile
         Point projectilePosition = m_pOwner->GetPositionComponent()->GetPosition() + m_Properties.projectileSpawnOffset;
-        StrongActorPtr pProjectile = ActorTemplates::CreateActor_Projectile(
-            m_Properties.projectileProto,
-            projectilePosition,
-            m_Properties.projectileDirection,
-            m_pOwner->GetGUID());
+        StrongActorPtr pProjectile = m_pAnimationComponent
+            ? ActorTemplates::CreateActor_Projectile(m_Properties.projectileProto, projectilePosition,
+                m_Properties.projectileDirection, m_pOwner->GetGUID())
+            : ActorTemplates::CreateActor_WwdProjectile(m_Properties.projectileProto, projectilePosition,
+                m_pOwner->GetGUID(), m_ProjectileImage);
         if (pProjectile && !m_Properties.projectileSpeed.IsZeroXY())
         {
             g_pApp->GetGameLogic()->VGetGamePhysics()->VSetLinearSpeed(pProjectile->GetGUID(),
@@ -210,7 +211,7 @@ void ProjectileSpawnerComponent::ShowIdle()
 // CLAW.EXE: the wall shooters 0x49ba00 - 0x49c380 (LS_IDLE, LS_FIRING, LS_WAIT), the cannons 0x4153f0
 bool ProjectileSpawnerComponent::TryToFireWithRest()
 {
-    if (IsFiring() || m_RestLeft > 0)
+    if (m_RestLeft > 0 || (m_pAnimationComponent && IsFiring()))
     {
         return false;
     }
@@ -218,6 +219,24 @@ bool ProjectileSpawnerComponent::TryToFireWithRest()
     {
         m_bRearmed = true;
         return false;
+    }
+    if (!m_pAnimationComponent)
+    {
+        // Without an ANI there is no frame callback to emit the shot.
+        if (m_bRearmed && m_Properties.rearmDelay > 0)
+        {
+            m_bRearmed = false;
+            m_RestLeft = m_Properties.rearmDelay;
+            return false;
+        }
+        // The camera can lag a teleport by a frame. Do not spend the
+        // cooldown on a projectile that SpawnProjectile would discard.
+        if (!g_pApp->GetHumanView()->IsPointInAnyView(m_pOwner->GetPositionComponent()->GetPosition(), 1.25f))
+            return false;
+        m_bRearmed = false;
+        m_RestLeft = m_Properties.restAfterShot;
+        SpawnProjectile();
+        return true;
     }
     m_pAnimationComponent->SetAnimation(m_Properties.fireAnim);
     m_pAnimationComponent->ResetAnimation();

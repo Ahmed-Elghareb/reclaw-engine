@@ -40,6 +40,7 @@ private:
     void SpawnProjectile();
         
     ProjectileSpawnerDef m_Properties;
+    std::string m_ProjectileImage;
 
     int m_ActorsInTriggerArea;
     AnimationComponent* m_pAnimationComponent;

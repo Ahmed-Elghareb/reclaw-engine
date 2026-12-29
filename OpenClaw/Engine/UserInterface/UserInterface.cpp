@@ -21,6 +21,7 @@
 #include "../Graphics2D/Image.h"
 #include "../Graphics2D/CrtEffect.h"
 #include "../Race/Race.h"
+#include "../Update/Updater.h"
 #include "../Platform/Platform.h"
 #include "Lang.h"
 #include "Subtitles.h"
@@ -543,6 +544,11 @@ static IEventDataPtr XmlElemToGeneratedEvent(TiXmlElement* pElem)
     {
         // Options > Graphics > Shaders: the list (through the Language delegate)
         pEventData.reset(new EventData_Menu_Open_Language("shaders"));
+    }
+    else if (eventType == "CheckForUpdates")
+    {
+        // Options > Check for updates (through the Language delegate)
+        pEventData.reset(new EventData_Menu_Open_Language("update"));
     }
     else if (eventType == "CycleLanguage")
     {
@@ -2634,7 +2640,8 @@ bool ScreenElementMenuItem::Initialize(TiXmlElement* pElem)
         }
         else if (conditionTypeStr == "GraphicsOptions" || conditionTypeStr == "AspectWide" || conditionTypeStr == "AspectClassic" ||
                  conditionTypeStr.compare(0, 7, "Filter:") == 0 || conditionTypeStr == "CrtOn" || conditionTypeStr == "CrtOff" ||
-                 conditionTypeStr == "PcOnly" || conditionTypeStr.compare(0, 11, "Resolution:") == 0 || conditionTypeStr == "Shaders" || conditionTypeStr == "VideoModes")
+                 conditionTypeStr == "PcOnly" || conditionTypeStr.compare(0, 11, "Resolution:") == 0 || conditionTypeStr == "Shaders" || conditionTypeStr == "VideoModes" ||
+                 conditionTypeStr == "Updater")
         {
             ReEvaluateVisibilityCondition();
         }
@@ -3243,6 +3250,8 @@ void ScreenElementMenuItem::ReEvaluateVisibilityCondition()
         m_bVisible = g_pApp->GetAudio()->IsMusicActive();
     else if (m_VisibilityConditionType == "MusicOff")
         m_bVisible = !g_pApp->GetAudio()->IsMusicActive();
+    else if (m_VisibilityConditionType == "Updater")
+        m_bVisible = Updater::Available();
     else if (m_VisibilityConditionType == "GraphicsOptions")
     {
 #ifndef __EMSCRIPTEN__

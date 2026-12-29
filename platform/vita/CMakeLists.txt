@@ -41,6 +41,23 @@ target_link_libraries(openclaw PRIVATE ZLIB::ZLIB)
 # Startup trace in reclaw.log (first Vita builds: where a start hangs).
 target_compile_definitions(openclaw PRIVATE OPENCLAW_STARTUP_TRACE)
 target_compile_options(openclaw PRIVATE -march=armv7-a -mtune=cortex-a9 -mfpu=neon -mfloat-abi=hard)
+# Options > Check for updates (OpenClaw/Engine/Update): GitHub's build number and
+# where the builds are. Built by hand the number is 0, older than any of them.
+set(RECLAW_BUILD "$ENV{RECLAW_BUILD}")
+if (NOT RECLAW_BUILD MATCHES "^[0-9]+$")
+    set(RECLAW_BUILD 0)
+endif()
+set(RECLAW_UPDATE_RELEASES "https://github.com/Ahmed-Elghareb/reclaw-engine/releases/" CACHE STRING "where the updates are")
+# The certificates the game trusts: the ones of the machine that builds it
+set(RECLAW_CA_BUNDLE "/etc/ssl/certs/ca-certificates.crt" CACHE FILEPATH "trusted certificates (PEM)")
+if (NOT EXISTS "${RECLAW_CA_BUNDLE}")
+    message(FATAL_ERROR "No certificates in ${RECLAW_CA_BUNDLE}: install ca-certificates or set RECLAW_CA_BUNDLE")
+endif()
+target_compile_definitions(openclaw PRIVATE RECLAW_UPDATER=1 RECLAW_BUILD=${RECLAW_BUILD}
+    RECLAW_TITLE_ID="${VITA_TITLEID}" RECLAW_UPDATE_RELEASES="${RECLAW_UPDATE_RELEASES}")
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(libcurl REQUIRED IMPORTED_TARGET libcurl)
+target_link_libraries(openclaw PRIVATE PkgConfig::libcurl)
 target_link_libraries(openclaw PRIVATE
     SceNet_stub SceNetCtl_stub SceSysmodule_stub SceAppUtil_stub SceAppMgr_stub
     SceCommonDialog_stub ScePower_stub pthread m)
@@ -86,6 +103,7 @@ vita_create_vpk(reclaw.vpk ${VITA_TITLEID} eboot.bin
     FILE ${CMAKE_CURRENT_LIST_DIR}/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml
     FILE ${BUNDLE}/config.xml config.xml
     FILE ${BUNDLE}/ASSETS.ZIP ASSETS.ZIP
+    FILE ${RECLAW_CA_BUNDLE} cacert.pem
     FILE ${BUNDLE}/clacon.ttf clacon.ttf
     FILE ${BUNDLE}/console02.tga console02.tga
     FILE ${BUNDLE}/splash.ttf splash.ttf

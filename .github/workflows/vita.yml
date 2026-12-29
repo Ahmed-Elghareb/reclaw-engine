@@ -1,7 +1,8 @@
 name: Vita
 
 # Captain Claw fork: only the PS Vita package (ports.yml builds every platform).
-# The steps are those of the "vita" job in ports.yml.
+# The steps are those of the "vita" job in ports.yml. Every build of the branch
+# becomes a release: Options > Check for updates on the Vita takes it from there.
 on:
   push:
     branches:
@@ -11,6 +12,7 @@ on:
       - 'docs/**'
       - '.gitignore'
       - 'scripts/vita_branding.py'
+      - 'tests/**'
   workflow_dispatch:
 
 permissions:
@@ -35,6 +37,7 @@ jobs:
           (apk add --no-cache bash git python3 zip cmake make 2>/dev/null || \
            (apt-get update && apt-get install -y --no-install-recommends bash git python3 zip cmake make)) || true
           vdpm zlib || true
+          vdpm curl || true          # Options > Check for updates
           platform/deps/fetch.sh
       - name: FFmpeg for the remastered movies (optional)
         run: |
@@ -46,11 +49,14 @@ jobs:
             tail -n 40 /tmp/ffmpeg-vita.log
           fi
       - name: Build
+        env:
+          RECLAW_BUILD: ${{ github.run_number }}
         run: |
           cmake -S platform/vita -B build-vita -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake -DCMAKE_BUILD_TYPE=Release
           cmake --build build-vita -j"$(nproc)"
           mkdir -p dist
           cp build-vita/reclaw.vpk dist/captain-claw-build.vpk
+          python3 scripts/make_update.py build-vita/reclaw.vpk "$RECLAW_BUILD" update
       - name: Check the package
         run: |
           python3 - dist/captain-claw-build.vpk <<'PY'
@@ -58,7 +64,7 @@ jobs:
           vpk = zipfile.ZipFile(sys.argv[1])
           assert vpk.testzip() is None, "damaged package"
           names = set(vpk.namelist())
-          for name in ("eboot.bin", "config.xml", "ASSETS.ZIP", "sce_sys/param.sfo", "sce_sys/icon0.png"):
+          for name in ("eboot.bin", "config.xml", "ASSETS.ZIP", "cacert.pem", "sce_sys/param.sfo", "sce_sys/icon0.png"):
               assert name in names, name + " is missing"
           sfo = vpk.read("sce_sys/param.sfo")
           assert b"Captain Claw\0" in sfo, "wrong name in param.sfo"
@@ -70,3 +76,36 @@ jobs:
           name: captain-claw-vita
           path: dist/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update
+          path: update/
+          if-no-files-found: error
+
+  publish:
+    name: Release
+    needs: vita
+    if: github.ref == 'refs/heads/captain-claw'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish
+        run: |
+          # (run again by hand: the same number, the files are replaced)
+          if gh release view "build-$BUILD" > /dev/null 2>&1; then
+            gh release upload "build-$BUILD" files/* --clobber
+          else
+            gh release create "build-$BUILD" files/* --target "$GITHUB_SHA" --latest \
+              --title "Captain Claw build $BUILD" \
+              --notes "PS Vita build of the captain-claw branch, made from commit $GITHUB_SHA. The game itself is not included: it needs CLAW.REZ from your own copy. On the Vita: Options > Check for updates. First installation: captain-claw-build.vpk. The other files are the same package, unpacked for the updater."
+          fi

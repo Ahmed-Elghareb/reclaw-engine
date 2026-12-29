@@ -37,6 +37,7 @@
 #include "../Race/Race.h"
 #include "../BossModes/BossModes.h"
 #include "../Race/RaceUi.h"
+#include "../Update/Updater.h"
 #include "Lang.h"
 #include "GameFont.h"
 #include "../Graphics2D/Stereo3D.h"
@@ -2192,6 +2193,11 @@ void HumanView::OpenLanguageDelegate(IEventDataPtr pEventData)
     if (pEvent->GetCode() == "shaders")
     {
         g_pApp->RunShaderMenu();
+        return;
+    }
+    if (pEvent->GetCode() == "update")
+    {
+        Updater::RunMenu(g_pApp->GetRenderer());
         return;
     }
     if (pEvent->GetCode().compare(0, 6, "cycle:") == 0)

@@ -11,7 +11,8 @@ A personal fork of [ReClaw](https://github.com/eHerbaciarz/reclaw-engine) by Her
 | A script that makes those pictures and can put them in a finished `.vpk` | `scripts/vita_branding.py` |
 | Menu text has a shadow from the start (Options > Graphics > Font: Shaded). ReClaw starts with Classic. A font already chosen on the console is kept | `OpenClaw/Engine/UserInterface/GameFont.cpp` |
 | The menu over a paused movie follows the same font setting: a shadow with Shaded and ReClaw, none with Classic | `OpenClaw/Engine/Video/Native/MovieMenu.cpp` |
-| GitHub builds only the Vita package from this branch | `.github/workflows/vita.yml`, `ports.yml`, `switch.yml` |
+| Options > Check for updates: downloads the newest build from this project's releases and restarts the game | `OpenClaw/Engine/Update/`, `Build_Release/ASSETS/MENU.xml` |
+| GitHub builds only the Vita package from this branch, and publishes each build as a release | `.github/workflows/vita.yml`, `ports.yml`, `switch.yml` |
 | Git ignores game data, the pictures and `.vpk` files | `.gitignore` |
 
 The app ID is still `RCLW00001`. It replaces ReClaw on the Vita and uses the same saves in `ux0:data/reclaw/save/`.
@@ -37,6 +38,16 @@ python3 scripts/vita_branding.py vpk captain-claw-build.vpk captain-claw-vita.vp
 This also works with `reclaw-vita.vpk` from ReClaw's releases page, but that one has none of the code changes above.
 
 `docs/PORTY.md` (in Polish) explains how to build the engine.
+
+## Updates on the Vita
+
+Each build is published as a release called `build-<number>`. In the game, Options > Check for updates looks at the newest one, downloads only the files that changed and starts the game again with them. It does not touch the saves, the game data, the icon or the launch page. After changing the icon, the launch page or the name, install the `.vpk` again.
+
+The releases are public. They hold the engine and ReClaw's own files, never `CLAW.REZ` or the pictures from `branding/`.
+
+The game accepts files only from GitHub (it checks the certificate) and only when they match the list in `update.txt`. The replacing is done on the next start. If the Vita is switched off while the program itself is being swapped, install the `.vpk` again.
+
+`tests/update/run.py` tests the downloading and replacing on a computer.
 
 ## Getting new versions of ReClaw
 

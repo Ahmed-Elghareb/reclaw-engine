@@ -6,6 +6,7 @@
 #include "../Resource/ResourceDirectory.h"
 #include "../Resource/GameDataCheck.h"
 #include "../Platform/Platform.h"
+#include "../Update/Updater.h"
 #include "../Platform/Input/BlockingInput.h"
 #include "../UserInterface/SecondScreen.h"
 #include <fstream>
@@ -213,6 +214,7 @@ int RunGameEngine(int argc, char** argv)
 #else
     Platform::Init(argc, argv);
     STARTUP_TRACE("Platform::Init done");
+    Updater::FinishPending();
     std::string userDirectory = Platform::DataDir();
 
     // Desktop: a config.xml in the working directory wins (running in place

@@ -2732,6 +2732,20 @@
             </GeneratedEvent>
         </MenuItem>
         <MenuItem>
+            <!-- Captain Claw: Options > Check for updates (PS Vita) -->
+            <Name>UPDATE_BUTTON</Name>
+            <GameFontText en="CHECK FOR UPDATES">SPRAWDŹ AKTUALIZACJE</GameFontText>
+            <Type>Button</Type>
+            <State>Inactive</State>
+            <VisibilityCondition>
+                <ConditionType>Updater</ConditionType>
+            </VisibilityCondition>
+            <Position x="320" y="391" align="center" />
+            <GeneratedEvent>
+                <Type>CheckForUpdates</Type>
+            </GeneratedEvent>
+        </MenuItem>
+        <MenuItem>
             <Name>BACK_BUTTON</Name>
             <Type>Button</Type>
             <State>Active</State>

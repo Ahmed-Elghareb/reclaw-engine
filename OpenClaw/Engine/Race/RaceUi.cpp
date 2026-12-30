@@ -20,6 +20,7 @@
 #include "../Resource/Loaders/WavLoader.h"
 #include "../Platform/Input/BlockingInput.h"
 #include "../Platform/Input/PadMouse.h"
+#include "../PortFeatures.h"
 #include "../Platform/Platform.h"
 #include "../UserInterface/Lang.h"
 #include "../UserInterface/GameFont.h"
@@ -331,8 +332,10 @@ namespace RaceUi
         SDL_GetRendererOutputSize(pRenderer, &ow, &oh);
         if (ww <= 0 || wh <= 0) return;
         double k = ow / (double)ww;   // window points -> screen pixels
+#if defined(RECLAW_CURSOR_WHEN_USED)
+        if (mx <= 0 && my <= 0 && !PadMouse::Active()) return;   // (not used yet)
+#endif
 #if defined(__ANDROID__)
-        if (mx <= 0 && my <= 0 && !PadMouse::Active()) return;   // (not touched yet)
         k = std::max(1.0, oh / 720.0);   // as big as in the menus (drawn in 720 lines)
 #endif
         // the menus' timing (HumanView: one frame every 100 ms)

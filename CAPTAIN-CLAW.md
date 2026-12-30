@@ -14,6 +14,7 @@ A personal fork of [ReClaw](https://github.com/eHerbaciarz/reclaw-engine) by Her
 | Options > Check for updates: downloads the newest build from this project's releases and restarts the game | `OpenClaw/Engine/Update/`, `Build_Release/ASSETS/MENU.xml` |
 | Quick save and quick load in a level: hold R, then triangle saves and square loads. See below | `OpenClaw/ActorController.cpp`, `OpenClaw/Engine/SaveState/` |
 | The main menu is built while the title map is open. ReClaw built it after the map had rolled up, and the closed rolls stood still meanwhile | `OpenClaw/Engine/UserInterface/TitleScroll.cpp` |
+| The sword cursor is drawn only once the right stick or the touch screen has been used. ReClaw left it in the top left corner until then | `RECLAW_CURSOR_WHEN_USED` in `OpenClaw/Engine/PortFeatures.h` |
 | Only a menu's first page is built with it; the others are built when first opened | `RECLAW_LAZY_MENU` in `OpenClaw/Engine/PortFeatures.h` |
 | Subtitle files on the memory card are looked for only where a folder for them exists, not at every new sound | `OpenClaw/Engine/UserInterface/Subtitles.cpp` |
 | Fixes for stutter that ReClaw has only on the 3DS and PS3: `reclaw.log` and the saves are written in the background, sounds are decoded faster, ambient sounds do not wait for the audio thread. New here: the sounds and pictures all levels share are loaded with the level | `OpenClaw/Engine/PortFeatures.h` lists the switches |

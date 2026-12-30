@@ -50,6 +50,12 @@
 #define RECLAW_QUICK_SAVE_COMBO 1
 #endif
 
+// The sword cursor is not drawn before the right stick or the touch screen is used:
+// it lay in the top left corner until then. (The stick starts it in the middle.)
+#if defined(RECLAW_LIKE_VITA) || defined(__ANDROID__)
+#define RECLAW_CURSOR_WHEN_USED 1
+#endif
+
 // Only a menu's first page is built with it, the others when they are opened. On
 // the Vita the title map stood still for 4.8 s, 1.7 s of it for the language page.
 // (RECLAW_LOWMEM also drops them again when they are left; here they are kept)

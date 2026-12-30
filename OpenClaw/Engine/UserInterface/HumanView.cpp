@@ -347,9 +347,9 @@ void HumanView::VOnRender(uint32 msDiff)
     #else
                 g_pApp->GetMouseState(&mouseX, &mouseY);
     #endif
-    #if defined(__ANDROID__)
-                // The sword stays where the screen was touched last; nowhere
-                // before the first touch
+    #if defined(RECLAW_CURSOR_WHEN_USED)
+                // The sword stays where the screen was touched last (or the stick
+                // left it); nowhere before that
                 if (mouseX <= 0 && mouseY <= 0 && !PadMouse::Active()) showCursor = false;
     #endif
 

@@ -1332,6 +1332,12 @@ void HumanView::RequestPlaySoundDelegate(IEventDataPtr pEventData)
             return;
         }
 
+#ifdef OPENCLAW_STARTUP_TRACE
+        // (for the "slow step" line: subtitles, reading and starting the sound)
+        extern Uint64 g_PerfStepSoundTicks;
+        struct SoundTimer { Uint64 t0 = SDL_GetPerformanceCounter(); ~SoundTimer() { g_PerfStepSoundTicks += SDL_GetPerformanceCounter() - t0; } } soundTimer;
+#endif
+
         if (!pSoundInfo->isMusic)
         {
             Subtitles::OnSoundPlayed(pSoundInfo->soundToPlay);

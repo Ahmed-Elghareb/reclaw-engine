@@ -75,7 +75,7 @@ void TileWorld::Build()
     }
 }
 
-bool TileWorld::RayCast(float x1, float y1, float x2, float y2, uint32_t mask, float& fraction)
+bool TileWorld::RayCast(float x1, float y1, float x2, float y2, uint32_t mask, float& fraction, float* span)
 {
     bool hit = false;
     float best = 1.0f;
@@ -101,7 +101,12 @@ bool TileWorld::RayCast(float x1, float y1, float x2, float y2, uint32_t mask, f
         }
         // (Box2D does not report a ray that starts inside a box)
         if (t0 <= 0.0f && x1 >= r.l && x1 <= r.r && y1 >= r.t && y1 <= r.b) return;
-        if (t0 < best || !hit) { best = t0; hit = true; }
+        if (t0 < best || !hit)
+        {
+            best = t0;
+            hit = true;
+            if (span) { span[0] = r.l; span[1] = r.r; }
+        }
     });
     if (hit) fraction = best;
     return hit;

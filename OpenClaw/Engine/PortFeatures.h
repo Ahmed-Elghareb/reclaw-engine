@@ -50,6 +50,13 @@
 #define RECLAW_QUICK_SAVE_COMBO 1
 #endif
 
+// Only a menu's first page is built with it, the others when they are opened. On
+// the Vita the title map stood still for 4.8 s, 1.7 s of it for the language page.
+// (RECLAW_LOWMEM also drops them again when they are left; here they are kept)
+#if defined(RECLAW_LIKE_VITA) || defined(RECLAW_LOWMEM)
+#define RECLAW_LAZY_MENU 1
+#endif
+
 // Box2D with its recommended solver iterations (8 / 3 instead of 10 / 8).
 #if defined(__vita__) || defined(__3DS__) || defined(__PSL1GHT__) || defined(RECLAW_PS2) || defined(RECLAW_PSP) || defined(RECLAW_WII)
 #define RECLAW_LIGHT_PHYSICS 1

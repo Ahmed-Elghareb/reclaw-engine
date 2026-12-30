@@ -32,8 +32,9 @@ public:
     template<class F> void Query(float l, float t, float r, float b, F f);
 
     // Nearest hit on the segment (fraction 0..1) with a rectangle whose
-    // category is in mask; false if none.
-    bool RayCast(float x1, float y1, float x2, float y2, uint32_t mask, float& fraction);
+    // category is in mask; false if none. `span`: the left and right edge of that
+    // rectangle (an upright ray anywhere between them hits it at the same height).
+    bool RayCast(float x1, float y1, float x2, float y2, uint32_t mask, float& fraction, float* span = nullptr);
 
 private:
     void Build();

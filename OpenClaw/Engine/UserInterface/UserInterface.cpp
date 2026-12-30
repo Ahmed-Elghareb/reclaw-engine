@@ -1030,7 +1030,7 @@ bool ScreenElementMenu::Initialize(TiXmlElement* pElem, bool startMusic)
         ParseValueFromXmlElem(&pageName, pMenuPageElem->FirstChildElement("PageName"));
         assert(!pageName.empty());
         MenuPage pageType = StringToMenuPageEnum(pageName);
-#if defined(RECLAW_LOWMEM)
+#if defined(RECLAW_LAZY_MENU)
         if (pageType != m_DefaultMenuPage)
         {
             m_LazyPages[pageType] = shared_ptr<TiXmlNode>(pMenuPageElem->Clone());
@@ -1111,9 +1111,12 @@ bool ScreenElementMenu::ActivatePage(MenuPage pageType)
 {
     // A page built on entry (small consoles) is dropped when it is left; an
     // item of it may be handling this very event, so it is freed on the next
-    // update.
+    // update. (with more memory it stays, and opens at once the next time)
     auto retirePrevious = [this, pageType]()
     {
+#if defined(RECLAW_LAZY_MENU) && !defined(RECLAW_LOWMEM)
+        return;
+#endif
         if (!m_pActiveMenuPage) return;
         for (auto it = m_MenuPageMap.begin(); it != m_MenuPageMap.end(); ++it)
         {
@@ -1146,6 +1149,7 @@ bool ScreenElementMenu::ActivatePage(MenuPage pageType)
         shared_ptr<ScreenElementMenuPage> pPage(new ScreenElementMenuPage(m_pRenderer));
         STARTUP_TRACE("menu: building page " + ToStr((int)pageType) + ", " + MemStats::Report());
         bool ok = false;
+        const Uint32 pageT0 = SDL_GetTicks();
         try
         {
             ok = pPage->Initialize(lazyIt->second->ToElement());
@@ -1160,6 +1164,8 @@ bool ScreenElementMenu::ActivatePage(MenuPage pageType)
             if (!m_pActiveMenuPage) m_pActiveMenuPage = m_MenuPageMap[m_DefaultMenuPage];
             return false;
         }
+        const Uint32 pageMs = SDL_GetTicks() - pageT0;
+        if (pageMs >= 100) LOG_WARNING("menu page " + ToStr((int)pageType) + " built in " + std::to_string(pageMs) + " ms (first opened)");
         findIt = m_MenuPageMap.insert(std::make_pair(pageType, pPage)).first;
     }
     else if (findIt->second != m_pActiveMenuPage)

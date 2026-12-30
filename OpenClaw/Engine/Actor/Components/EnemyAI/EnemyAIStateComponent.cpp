@@ -607,6 +607,9 @@ void PatrolEnemyAIStateComponent::VOnAnimationLooped(Animation* pAnimation)
 
 double PatrolEnemyAIStateComponent::FindClosestHole(const Point &center, int height, float maxSearchDistance)
 {
+    // (a pixel at a time, up to 20000 rays for one enemy while the level loads. Over
+    // the same tile the answer is the same, so no new ray)
+    float tileLeft = 1.0f, tileRight = 0.0f;
     double leftDelta = 0.0;
     for (leftDelta = 0.0; leftDelta < fabs(maxSearchDistance); leftDelta += 1.0)
     {
@@ -616,6 +619,11 @@ double PatrolEnemyAIStateComponent::FindClosestHole(const Point &center, int hei
         }
 
         Point fromPoint = Point(center.x + leftDelta, center.y);
+        if ((float)fromPoint.x >= tileLeft && (float)fromPoint.x <= tileRight)
+        {
+            leftDelta = fabs(leftDelta);
+            continue;
+        }
         Point toPoint = Point(fromPoint.x, fromPoint.y + height / 2 + height / 2);
 
         RaycastResult raycastResultDown = m_pPhysics->VRayCast(fromPoint, toPoint, (CollisionFlag_Solid | CollisionFlag_Ground));
@@ -623,6 +631,8 @@ double PatrolEnemyAIStateComponent::FindClosestHole(const Point &center, int hei
         {
             return leftDelta;
         }
+        tileLeft = raycastResultDown.tileLeft;
+        tileRight = raycastResultDown.tileRight;
 
         leftDelta = fabs(leftDelta);
     }

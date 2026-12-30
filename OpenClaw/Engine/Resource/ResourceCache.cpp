@@ -322,6 +322,7 @@ void ResourceCache::RegisterLoader(std::shared_ptr<IResourceLoader> loader)
 // File loading time for the perf lines in reclaw.log
 Uint64 g_PerfLoadTicks = 0, g_PerfFrameLoadTicks = 0;
 int g_PerfLoads = 0;
+bool g_PerfPlaying = false;   // a level runs: every file read now is named in the log
 
 std::shared_ptr<ResourceHandle> ResourceCache::GetHandle(Resource* r)
 {
@@ -337,7 +338,8 @@ std::shared_ptr<ResourceHandle> ResourceCache::GetHandle(Resource* r)
         g_PerfFrameLoadTicks += ticks;
         ++g_PerfLoads;
         const Uint32 ms = (Uint32)(ticks * 1000 / SDL_GetPerformanceFrequency());
-        if (ms >= 15) LOG_WARNING("slow load: " + r->GetName() + " " + std::to_string(ms) + " ms");
+        if (ms >= 15) { LOG_WARNING("slow load: " + r->GetName() + " " + std::to_string(ms) + " ms"); }
+        else if (g_PerfPlaying) { STARTUP_TRACE("read while playing: " + r->GetName() + " " + std::to_string(ms) + " ms"); }
 #else
         handle = Load(r);
 #endif

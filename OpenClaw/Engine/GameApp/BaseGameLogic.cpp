@@ -425,6 +425,9 @@ void BaseGameLogic::VPlayCutscene(const std::string& videoSource)
 // Trace builds: time spent in game processes [0], physics [1], game views
 // and actors [2] (reported with the fps in BaseGameApp).
 Uint64 g_PerfLogicTicks[4] = { 0, 0, 0, 0 };
+Uint64 g_PerfWorstActorTicks = 0;   // the slowest actor of the last step
+Uint64 g_PerfStepSoundTicks = 0;    // sounds asked for in it (HumanView)
+std::string g_PerfWorstActor;
 Uint64 g_PerfRenderTicks[12] = { 0 };   // render parts (BaseGameApp's perf line)
 int g_PerfTilesDrawn = 0;
 std::map<std::string, int> g_PerfSoundPlays;
@@ -863,6 +866,13 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
             const std::vector<std::string> shared = g_pApp->GetResourceCache()->Match(set);
             files.insert(files.end(), shared.begin(), shared.end());
         }
+        // (level 2's officers and soldiers speak with level 1's voices)
+        if (m_pCurrentLevel->GetLevelNumber() == 2)
+            for (const char* set : { "/LEVEL1/SOUNDS/OFFICER/*", "/LEVEL1/SOUNDS/SOLDIER/*" })
+            {
+                const std::vector<std::string> voices = g_pApp->GetResourceCache()->Match(set);
+                files.insert(files.end(), voices.begin(), voices.end());
+            }
 #endif
         for (size_t i = 0; i < files.size(); ++i)
         {
@@ -1912,6 +1922,14 @@ void BaseGameLogic::VOnUpdate(uint32 msDiff)
             return p.x < nearRect.x || p.y < nearRect.y || p.x > nearRect.x + nearRect.w || p.y > nearRect.y + nearRect.h;
         };
 #endif
+#ifdef OPENCLAW_STARTUP_TRACE
+        // The slowest actor of the step, for the "slow step" line (one look at the
+        // clock per actor)
+        extern Uint64 g_PerfWorstActorTicks;
+        extern std::string g_PerfWorstActor;
+        g_PerfWorstActorTicks = 0;
+        Uint64 actorT0 = SDL_GetPerformanceCounter();
+#endif
         for (auto &actorIter : m_ActorMap)
         {
 #if defined(RECLAW_PAUSE_FAR_SCENERY)
@@ -1941,6 +1959,16 @@ void BaseGameLogic::VOnUpdate(uint32 msDiff)
 #endif
             WATCH_ACTOR(actorIter.second->GetName());
             actorIter.second->Update(msAccumulation);
+#ifdef OPENCLAW_STARTUP_TRACE
+            const Uint64 actorT1 = SDL_GetPerformanceCounter();
+            if (actorT1 - actorT0 > g_PerfWorstActorTicks)
+            {
+                g_PerfWorstActorTicks = actorT1 - actorT0;
+                // (the name is copied only when it matters: over 5 ms)
+                if (g_PerfWorstActorTicks * 200 > SDL_GetPerformanceFrequency()) g_PerfWorstActor = actorIter.second->GetName();
+            }
+            actorT0 = actorT1;
+#endif
         }
         msAccumulation = 0;
     }

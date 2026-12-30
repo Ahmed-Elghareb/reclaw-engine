@@ -29,6 +29,10 @@ FILES = {
 }
 
 
+BUNDLE = next((p for p in ("/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/cert.pem") if os.path.exists(p)), None)
+LOCKS = 150   # fewer than one for each certificate of a usual list, with what the rest needs
+
+
 class Server(http.server.BaseHTTPRequestHandler):
     release, faults, asked = None, {}, []
 
@@ -78,7 +82,7 @@ def build(folder):
         frameworks = [w for n in ("CoreFoundation", "CoreServices", "SystemConfiguration") for w in ("-framework", n)]
         subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-g", "-fsanitize=address,undefined", "-DRECLAW_UPDATER=1",
                         "-DRECLAW_UPDATE_OWN_TRUST=1", "-DCURL_STATICLIB", f"-I{deps()}/include",
-                        str(HERE / "cli.cpp"), str(REPO / "OpenClaw/Engine/Update/UpdateCore.cpp"),
+                        str(HERE / "cli.cpp"), str(HERE / "locks.cpp"), str(REPO / "OpenClaw/Engine/Update/UpdateCore.cpp"),
                         str(lib / "libcurl.a"), str(lib / "libssl.a"), str(lib / "libcrypto.a"), "-lz", "-lpthread",
                         *(frameworks if sys.platform == "darwin" else ["-ldl"]), "-o", str(exe)], check=True)
         return exe
@@ -117,9 +121,10 @@ class Case:
         self.new = {**new, "sce_sys/param.sfo": b"title"}   # (not part of an update)
         Server.release, Server.faults, Server.asked = self.release, {}, []
 
-    def run(self, command, *more, build=1, releases=None, ca=os.devnull, protocols="http"):
+    def run(self, command, *more, build=1, releases=None, ca=os.devnull, protocols="http", locks=0):
         done = subprocess.run([str(self.exe), command, str(build), releases or self.base, f"{self.app}/", f"{self.stage}/",
-                               str(ca), protocols, *map(str, more)], capture_output=True, text=True, timeout=50)
+                               str(ca), protocols, *map(str, more)], capture_output=True, text=True, timeout=50,
+                              env={**os.environ, "LOCK_LIMIT": str(locks)})
         assert done.returncode == 0, done.stderr
         self.detail = done.stderr.strip()
         return done.stdout.split()
@@ -210,7 +215,12 @@ def test_certificate(c):
         assert c.run("check", releases=wrong, ca=mixed, protocols="https") == ["Certificate"], c.detail
         mixed.write_text(broken)
         assert c.run("check", releases=right, ca=mixed, protocols="https") == ["TrustList"], c.detail
-        assert "0 added, 1 refused" in c.detail, c.detail
+        assert "0 read, 0 kept, 1 refused" in c.detail, c.detail
+        # over 100 others in the list, and the console short of locks
+        many = c.root / "many.pem"
+        many.write_text(pathlib.Path(BUNDLE).read_text() + trusted.read_text())
+        assert c.run("check", releases=right, ca=many, protocols="https", locks=LOCKS)[0] == "None", c.detail
+        assert c.run("check", releases=wrong, ca=many, protocols="https", locks=LOCKS) == ["Certificate"], c.detail
 
 
 def test_bad_lists(c):
@@ -281,8 +291,7 @@ def main():
     base = f"http://127.0.0.1:{server.server_port}/r/"
     tests = [(n, f) for n, f in globals().items() if n.startswith("test_") and n != "test_online"]
     if "--online" in sys.argv:
-        bundle = next(p for p in ("/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/cert.pem") if os.path.exists(p))
-        tests.append(("test_online", functools.partial(test_online, bundle=bundle)))
+        tests.append(("test_online", functools.partial(test_online, bundle=BUNDLE)))
     failed = 0
     with tempfile.TemporaryDirectory() as folder:
         folder = pathlib.Path(folder)

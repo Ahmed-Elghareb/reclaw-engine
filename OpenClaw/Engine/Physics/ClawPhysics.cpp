@@ -2081,9 +2081,14 @@ RaycastResult ClawPhysics::VRayCast(const Point& fromPoint, const Point& toPoint
     if (m_UseTiles)
     {
         float fraction = 1.0f;
-        if (m_TileWorld.RayCast((float)fromPoint.x, (float)fromPoint.y, (float)toPoint.x, (float)toPoint.y, filterMask, fraction))
+        float span[2];
+        if (m_TileWorld.RayCast((float)fromPoint.x, (float)fromPoint.y, (float)toPoint.x, (float)toPoint.y, filterMask, fraction, span))
         {
             callback.ReportTileHit(fraction);
+            RaycastResult result = callback.GetRaycastResult();
+            result.tileLeft = span[0];
+            result.tileRight = span[1];
+            return result;
         }
     }
 

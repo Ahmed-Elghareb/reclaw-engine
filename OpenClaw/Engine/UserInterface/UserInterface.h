@@ -189,6 +189,7 @@ private:
     // Small consoles (PS2, Dreamcast): only the first page is built with the
     // menu; the others are built when entered and dropped when left (all of
     // them did not fit in the PS2's memory). Their XML is kept here.
+    // The Vita: built when first opened, and kept (RECLAW_LAZY_MENU).
     std::map<MenuPage, shared_ptr<TiXmlNode>> m_LazyPages;
     std::vector<shared_ptr<ScreenElementMenuPage>> m_RetiredPages;   // (freed on the next update)
     bool ActivatePage(MenuPage pageType);

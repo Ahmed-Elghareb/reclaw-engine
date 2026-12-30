@@ -577,6 +577,8 @@ struct RaycastResult
     float closestPixelDistance;
     float deltaX;
     float deltaY;
+    // The edges of the tile that was hit (left > right: no tile)
+    float tileLeft = 1.0f, tileRight = 0.0f;
 };
 
 class Point;

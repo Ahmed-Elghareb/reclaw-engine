@@ -8,6 +8,7 @@
 #include <map>
 #include <sstream>
 #include <vector>
+#include <sys/stat.h>
 
 #include "../GameApp/BaseGameApp.h"
 #include "../GameApp/BaseGameLogic.h"
@@ -163,6 +164,24 @@ namespace
         return true;
     }
 
+    // Loose subtitle files are looked for only where there is a folder for them,
+    // and that is checked once. Every sound played for the first time asks for
+    // its subtitles: on the Vita each file that is not there was a wait for the
+    // memory card in the middle of the game.
+    std::map<std::string, bool> g_LooseFolders;
+
+    bool ReadLoose(const std::string& langDir, const std::string& rel, std::string& out)
+    {
+        const std::string dir = langDir + "subtitles";
+        auto it = g_LooseFolders.find(dir);
+        if (it == g_LooseFolders.end())
+        {
+            struct stat st;
+            it = g_LooseFolders.emplace(dir, stat(dir.c_str(), &st) == 0 && S_ISDIR(st.st_mode)).first;
+        }
+        return it->second && ReadFile(langDir + rel, out);
+    }
+
     const std::vector<Cue>& FindTrack(const std::string& rawName)
     {
         std::string name = Lower(rawName);
@@ -193,8 +212,8 @@ namespace
         for (const std::string& code : codes)
         {
             if (found) break;
-            if (ReadFile(Platform::LangDir(code) + rel, data) ||
-                ReadFile(Platform::BundlePath("lang/" + code + "/" + rel), data))
+            if (ReadLoose(Platform::LangDir(code), rel, data) ||
+                ReadLoose(Platform::BundlePath("lang/" + code + "/"), rel, data))
             {
                 found = true;
                 break;
@@ -424,6 +443,7 @@ namespace Subtitles
     {
         StopTrack();
         g_TrackCache.clear();
+        g_LooseFolders.clear();
     }
 
     void SetEnabled(bool enabled)

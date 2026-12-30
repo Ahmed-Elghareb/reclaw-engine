@@ -792,6 +792,10 @@ void BaseGameApp::StepLoop() {
         const Uint64 stepT0 = SDL_GetPerformanceCounter();
         const Uint64 stepL0 = g_PerfLogicTicks[0], stepL1 = g_PerfLogicTicks[1], stepL2 = g_PerfLogicTicks[2], stepL3 = g_PerfLogicTicks[3];
         const int stepState = (int)m_pGame->GetGameState();
+        extern bool g_PerfPlaying;
+        g_PerfPlaying = m_pGame->GetGameState() == GameState_IngameRunning;
+        extern Uint64 g_PerfStepSoundTicks;
+        g_PerfStepSoundTicks = 0;
 #endif
         WATCH_PHASE("game logic");
         // Tester ("steprand"): the camera, which enemies and pickups look at, moves
@@ -812,7 +816,13 @@ void BaseGameApp::StepLoop() {
                      (g_PerfLogicTicks[0] - stepL0) * k, (g_PerfLogicTicks[1] - stepL1) * k, (g_PerfLogicTicks[3] - stepL3) * k,
                      ((g_PerfLogicTicks[2] - stepL2) - (g_PerfLogicTicks[3] - stepL3)) * k,
                      stepMs - ((g_PerfLogicTicks[0] - stepL0) + (g_PerfLogicTicks[1] - stepL1) + (g_PerfLogicTicks[2] - stepL2)) * k);
-            STARTUP_TRACE(slow);
+            extern Uint64 g_PerfWorstActorTicks;
+            extern std::string g_PerfWorstActor;
+            std::string line = slow;
+            if (g_PerfWorstActorTicks * 200 > perfFreq)
+              line += "; slowest actor " + g_PerfWorstActor + " " + std::to_string((int)(g_PerfWorstActorTicks * k)) + " ms";
+            line += "; sounds " + std::to_string((int)(g_PerfStepSoundTicks * k)) + " ms";
+            STARTUP_TRACE(line);
           }
         }
 #endif

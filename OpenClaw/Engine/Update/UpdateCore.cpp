@@ -153,23 +153,26 @@ namespace
     }
 
 #ifdef RECLAW_UPDATE_OWN_TRUST
-    // The trusted certificates, added one by one. On the Vita curl's own reader
-    // (CURLOPT_CAINFO_BLOB) refuses the whole list with error 77, although the
-    // same file works on a computer with the same versions of curl and OpenSSL.
+    // The trusted certificates are read one at a time when the server has sent
+    // its own, and only those that signed one of them are kept. OpenSSL makes
+    // several locks for each certificate and a lock is five kernel objects on
+    // the Vita: with the whole list (over 100) they ran out. curl then gave up
+    // with error 77, or 27 when the list did fit but nothing after it.
+    // (tests/update/locks.cpp: the same on a computer)
     struct Trust
     {
         const std::string* pem = nullptr;
-        int added = 0, refused = 0;
+        int read = 0, kept = 0, refused = 0;
         unsigned long error = 0;   // OpenSSL's, of the first one refused
     };
 
-    CURLcode AddTrusted(CURL*, void* context, void* user)
+    int CheckServer(X509_STORE_CTX* check, void* user)
     {
         static const std::string kBegin = "-----BEGIN CERTIFICATE-----", kEnd = "-----END CERTIFICATE-----";
         Trust& t = *(Trust*)user;
-        t.added = t.refused = 0;
+        t.read = t.kept = t.refused = 0;
         t.error = 0;
-        X509_STORE* store = SSL_CTX_get_cert_store((SSL_CTX*)context);
+        STACK_OF(X509)* sent = X509_STORE_CTX_get0_untrusted(check);
         for (size_t from = 0; (from = t.pem->find(kBegin, from)) != std::string::npos;)
         {
             size_t to = t.pem->find(kEnd, from);
@@ -177,16 +180,30 @@ namespace
             to += kEnd.size();
             ERR_clear_error();
             const std::string one = t.pem->substr(from, to - from) + "\n";
+            from = to;
             BIO* bio = BIO_new_mem_buf(one.data(), (int)one.size());
             X509* certificate = bio ? PEM_read_bio_X509(bio, nullptr, nullptr, nullptr) : nullptr;
-            if (certificate && X509_STORE_add_cert(store, certificate) == 1) t.added++;
-            else if (t.refused++ == 0) t.error = ERR_peek_error();
-            X509_free(certificate);
             BIO_free(bio);
-            from = to;
+            if (!certificate)
+            {
+                if (t.refused++ == 0) t.error = ERR_peek_error();
+                continue;
+            }
+            t.read++;
+            bool wanted = false;
+            for (int i = 0; i < sk_X509_num(sent) && !wanted; ++i)
+                wanted = X509_NAME_cmp(X509_get_issuer_name(sk_X509_value(sent, i)), X509_get_subject_name(certificate)) == 0;
+            if (wanted && X509_STORE_add_cert(X509_STORE_CTX_get0_store(check), certificate) == 1) t.kept++;
+            X509_free(certificate);
         }
         ERR_clear_error();
-        return t.added > 0 ? CURLE_OK : CURLE_SSL_CACERT_BADFILE;
+        return X509_verify_cert(check);   // (the whole check is still OpenSSL's)
+    }
+
+    CURLcode SetCheck(CURL*, void* context, void* user)
+    {
+        SSL_CTX_set_cert_verify_callback((SSL_CTX*)context, CheckServer, user);
+        return CURLE_OK;
     }
 #endif
 
@@ -215,7 +232,7 @@ namespace
         // (only ours, not the list curl was built with)
         curl_easy_setopt(curl, CURLOPT_CAINFO, NULL);
         curl_easy_setopt(curl, CURLOPT_CAPATH, NULL);
-        curl_easy_setopt(curl, CURLOPT_SSL_CTX_FUNCTION, AddTrusted);
+        curl_easy_setopt(curl, CURLOPT_SSL_CTX_FUNCTION, SetCheck);
         curl_easy_setopt(curl, CURLOPT_SSL_CTX_DATA, &trust);
 #else
         curl_blob ca = { (void*)config.caPem.data(), config.caPem.size(), CURL_BLOB_NOCOPY };
@@ -238,19 +255,22 @@ namespace
         detail = std::to_string((int)rc) + " " + (message[0] ? message : curl_easy_strerror(rc)) + " - " + url;
         if (t.tooBig) return Error::Damaged;
         if (t.writeFailed) return Error::Storage;
-        if (rc == CURLE_PEER_FAILED_VERIFICATION || rc == CURLE_SSL_CACERT_BADFILE)
-        {
-            // (what a report needs: the list as it was read, and the console's clock)
-            detail += " (list " + std::to_string(config.caPem.size()) + " bytes";
+        const bool notTrusted = rc == CURLE_PEER_FAILED_VERIFICATION || rc == CURLE_SSL_CACERT_BADFILE;
+        bool listUnusable = rc == CURLE_SSL_CACERT_BADFILE;
+        // (what a report needs: the list as it was read, and the console's clock)
+        detail += " (list " + std::to_string(config.caPem.size()) + " bytes";
 #ifdef RECLAW_UPDATE_OWN_TRUST
+        detail += ", " + std::to_string(trust.read) + " read, " + std::to_string(trust.kept) + " kept, " + std::to_string(trust.refused) + " refused";
+        if (trust.refused)
+        {
             char reason[160] = { 0 };
             ERR_error_string_n(trust.error, reason, sizeof(reason));
-            detail += ", " + std::to_string(trust.added) + " added, " + std::to_string(trust.refused) + " refused";
-            if (trust.refused) detail += std::string(", first: ") + reason;
-#endif
-            detail += ", clock " + std::to_string((long long)time(NULL)) + ")";
-            return rc == CURLE_SSL_CACERT_BADFILE ? Error::TrustList : Error::Certificate;
+            detail += std::string(", first: ") + reason;
         }
+        listUnusable = trust.read == 0;
+#endif
+        detail += ", clock " + std::to_string((long long)time(NULL)) + ")";
+        if (notTrusted) return listUnusable ? Error::TrustList : Error::Certificate;
         if (rc == CURLE_HTTP_RETURNED_ERROR && status == 404) return Error::NoRelease;
         return Error::Network;
     }

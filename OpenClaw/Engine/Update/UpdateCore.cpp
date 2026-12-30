@@ -4,9 +4,15 @@
 
 #include <curl/curl.h>
 #include <openssl/evp.h>
+#ifdef RECLAW_UPDATE_OWN_TRUST
+#include <openssl/err.h>
+#include <openssl/pem.h>
+#include <openssl/ssl.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
+#include <ctime>
 #include <memory>
 #include <sstream>
 #include <sys/stat.h>
@@ -146,6 +152,44 @@ namespace
         return ((Transfer*)user)->progress->cancel ? 1 : 0;
     }
 
+#ifdef RECLAW_UPDATE_OWN_TRUST
+    // The trusted certificates, added one by one. On the Vita curl's own reader
+    // (CURLOPT_CAINFO_BLOB) refuses the whole list with error 77, although the
+    // same file works on a computer with the same versions of curl and OpenSSL.
+    struct Trust
+    {
+        const std::string* pem = nullptr;
+        int added = 0, refused = 0;
+        unsigned long error = 0;   // OpenSSL's, of the first one refused
+    };
+
+    CURLcode AddTrusted(CURL*, void* context, void* user)
+    {
+        static const std::string kBegin = "-----BEGIN CERTIFICATE-----", kEnd = "-----END CERTIFICATE-----";
+        Trust& t = *(Trust*)user;
+        t.added = t.refused = 0;
+        t.error = 0;
+        X509_STORE* store = SSL_CTX_get_cert_store((SSL_CTX*)context);
+        for (size_t from = 0; (from = t.pem->find(kBegin, from)) != std::string::npos;)
+        {
+            size_t to = t.pem->find(kEnd, from);
+            if (to == std::string::npos) break;
+            to += kEnd.size();
+            ERR_clear_error();
+            const std::string one = t.pem->substr(from, to - from) + "\n";
+            BIO* bio = BIO_new_mem_buf(one.data(), (int)one.size());
+            X509* certificate = bio ? PEM_read_bio_X509(bio, nullptr, nullptr, nullptr) : nullptr;
+            if (certificate && X509_STORE_add_cert(store, certificate) == 1) t.added++;
+            else if (t.refused++ == 0) t.error = ERR_peek_error();
+            X509_free(certificate);
+            BIO_free(bio);
+            from = to;
+        }
+        ERR_clear_error();
+        return t.added > 0 ? CURLE_OK : CURLE_SSL_CACERT_BADFILE;
+    }
+#endif
+
     Error Get(const Config& config, const std::string& url, Transfer& t, std::string& detail)
     {
         CURL* curl = curl_easy_init();
@@ -165,8 +209,18 @@ namespace
         curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
         curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
         curl_easy_setopt(curl, CURLOPT_SSLVERSION, (long)CURL_SSLVERSION_TLSv1_2);
+#ifdef RECLAW_UPDATE_OWN_TRUST
+        Trust trust;
+        trust.pem = &config.caPem;
+        // (only ours, not the list curl was built with)
+        curl_easy_setopt(curl, CURLOPT_CAINFO, NULL);
+        curl_easy_setopt(curl, CURLOPT_CAPATH, NULL);
+        curl_easy_setopt(curl, CURLOPT_SSL_CTX_FUNCTION, AddTrusted);
+        curl_easy_setopt(curl, CURLOPT_SSL_CTX_DATA, &trust);
+#else
         curl_blob ca = { (void*)config.caPem.data(), config.caPem.size(), CURL_BLOB_NOCOPY };
         curl_easy_setopt(curl, CURLOPT_CAINFO_BLOB, &ca);
+#endif
         curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
         curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 100L);
         curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 30L);
@@ -184,7 +238,19 @@ namespace
         detail = std::to_string((int)rc) + " " + (message[0] ? message : curl_easy_strerror(rc)) + " - " + url;
         if (t.tooBig) return Error::Damaged;
         if (t.writeFailed) return Error::Storage;
-        if (rc == CURLE_PEER_FAILED_VERIFICATION || rc == CURLE_SSL_CACERT_BADFILE) return Error::Certificate;
+        if (rc == CURLE_PEER_FAILED_VERIFICATION || rc == CURLE_SSL_CACERT_BADFILE)
+        {
+            // (what a report needs: the list as it was read, and the console's clock)
+            detail += " (list " + std::to_string(config.caPem.size()) + " bytes";
+#ifdef RECLAW_UPDATE_OWN_TRUST
+            char reason[160] = { 0 };
+            ERR_error_string_n(trust.error, reason, sizeof(reason));
+            detail += ", " + std::to_string(trust.added) + " added, " + std::to_string(trust.refused) + " refused";
+            if (trust.refused) detail += std::string(", first: ") + reason;
+#endif
+            detail += ", clock " + std::to_string((long long)time(NULL)) + ")";
+            return rc == CURLE_SSL_CACERT_BADFILE ? Error::TrustList : Error::Certificate;
+        }
         if (rc == CURLE_HTTP_RETURNED_ERROR && status == 404) return Error::NoRelease;
         return Error::Network;
     }

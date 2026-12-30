@@ -133,6 +133,10 @@ namespace
             lines.push_back(Lang::Tr("Nie można potwierdzić, że to GitHub.", "Could not confirm that this is GitHub."));
             lines.push_back(Lang::Tr("Sprawdź datę i godzinę w ustawieniach konsoli.", "Check the date and time in the console's settings."));
             break;
+        case Error::TrustList:
+            lines.push_back(Lang::Tr("Gra nie może odczytać swojej listy certyfikatów.", "The game could not read its own list of certificates."));
+            lines.push_back(Lang::Tr("Zainstaluj nową wersję z pliku .vpk.", "Install the new version from the .vpk file."));
+            break;
         case Error::NoRelease:
             lines.push_back(Lang::Tr("Nie ma jeszcze żadnej wersji do pobrania.", "There is no version to download yet."));
             break;

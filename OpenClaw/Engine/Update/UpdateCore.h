@@ -58,6 +58,7 @@ namespace UpdateCore
         Cancelled,
         Network,       // no answer, or the connection broke
         Certificate,   // not GitHub's certificate, or the console's date is wrong
+        TrustList,     // our own list of trusted certificates could not be used
         NoRelease,     // nothing published yet
         Damaged,       // the list or a file is not what it should be
         Storage,       // memory card full or not writable

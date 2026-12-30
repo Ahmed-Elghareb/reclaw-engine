@@ -15,7 +15,7 @@ using namespace UpdateCore;
 int main(int argc, char** argv)
 {
     if (argc < 8) return 2;
-    static const char* kErrors[] = { "None", "Cancelled", "Network", "Certificate", "NoRelease", "Damaged", "Storage" };
+    static const char* kErrors[] = { "None", "Cancelled", "Network", "Certificate", "TrustList", "NoRelease", "Damaged", "Storage" };
     const std::string command = argv[1];
     const int build = atoi(argv[2]);
     Config c;

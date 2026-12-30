@@ -53,7 +53,7 @@ set(RECLAW_CA_BUNDLE "/etc/ssl/certs/ca-certificates.crt" CACHE FILEPATH "truste
 if (NOT EXISTS "${RECLAW_CA_BUNDLE}")
     message(FATAL_ERROR "No certificates in ${RECLAW_CA_BUNDLE}: install ca-certificates or set RECLAW_CA_BUNDLE")
 endif()
-target_compile_definitions(openclaw PRIVATE RECLAW_UPDATER=1 RECLAW_BUILD=${RECLAW_BUILD}
+target_compile_definitions(openclaw PRIVATE RECLAW_UPDATER=1 RECLAW_UPDATE_OWN_TRUST=1 RECLAW_BUILD=${RECLAW_BUILD}
     RECLAW_TITLE_ID="${VITA_TITLEID}" RECLAW_UPDATE_RELEASES="${RECLAW_UPDATE_RELEASES}")
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(libcurl REQUIRED IMPORTED_TARGET libcurl)

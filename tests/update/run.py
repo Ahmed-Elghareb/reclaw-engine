@@ -4,6 +4,8 @@ on a computer, against a small server that behaves like GitHub's releases.
 
   tests/update/run.py            needs a C++ compiler, libcurl and OpenSSL
   tests/update/run.py --online   also GitHub itself: its certificate
+  tests/update/run.py --deps DIR    libcurl and OpenSSL (static) from DIR, and the
+                                    certificates loaded the way the Vita does it
 """
 import functools
 import http.server
@@ -65,7 +67,21 @@ def flag(*command):
     return subprocess.run(command, capture_output=True, text=True).stdout.split()
 
 
+def deps():
+    return pathlib.Path(sys.argv[sys.argv.index("--deps") + 1]) if "--deps" in sys.argv else None
+
+
 def build(folder):
+    if deps():
+        # (what the Vita has: curl 8.17.0 and OpenSSL 1.1.1)
+        exe, lib = folder / "cli", deps() / "lib"
+        frameworks = [w for n in ("CoreFoundation", "CoreServices", "SystemConfiguration") for w in ("-framework", n)]
+        subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-g", "-fsanitize=address,undefined", "-DRECLAW_UPDATER=1",
+                        "-DRECLAW_UPDATE_OWN_TRUST=1", "-DCURL_STATICLIB", f"-I{deps()}/include",
+                        str(HERE / "cli.cpp"), str(REPO / "OpenClaw/Engine/Update/UpdateCore.cpp"),
+                        str(lib / "libcurl.a"), str(lib / "libssl.a"), str(lib / "libcrypto.a"), "-lz", "-lpthread",
+                        *(frameworks if sys.platform == "darwin" else ["-ldl"]), "-o", str(exe)], check=True)
+        return exe
     prefix = flag("brew", "--prefix", "openssl@3") if sys.platform == "darwin" else []
     crypto = [f"-I{prefix[0]}/include", f"-L{prefix[0]}/lib"] if prefix else []
     exe = folder / "cli"
@@ -184,7 +200,17 @@ def test_certificate(c):
     assert c.run("check", releases=right, ca=trusted, protocols="https")[0] == "None", c.detail
     assert c.run("check", releases=right, ca=other, protocols="https") == ["Certificate"], c.detail
     assert c.run("check", releases=wrong, ca=other, protocols="https") == ["Certificate"], c.detail
-    assert c.run("check", releases=right, protocols="https") == ["Certificate"], c.detail
+    assert c.run("check", releases=right, protocols="https") == ["TrustList"], c.detail
+    if deps():
+        # one certificate that cannot be read does not take the others with it
+        mixed = c.root / "mixed.pem"
+        broken = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"
+        mixed.write_text("# comment\n" + broken + trusted.read_text() + broken + other.read_text())
+        assert c.run("check", releases=right, ca=mixed, protocols="https")[0] == "None", c.detail
+        assert c.run("check", releases=wrong, ca=mixed, protocols="https") == ["Certificate"], c.detail
+        mixed.write_text(broken)
+        assert c.run("check", releases=right, ca=mixed, protocols="https") == ["TrustList"], c.detail
+        assert "0 added, 1 refused" in c.detail, c.detail
 
 
 def test_bad_lists(c):
@@ -246,7 +272,7 @@ def test_file_cannot_be_moved(c):
 def test_online(c, bundle):
     github = "https://github.com/eHerbaciarz/reclaw-engine/releases/"   # (has no update.txt)
     assert c.run("check", releases=github, ca=bundle, protocols="https") == ["NoRelease"], c.detail
-    assert c.run("check", releases=github, protocols="https") == ["Certificate"], c.detail
+    assert c.run("check", releases=github, protocols="https") == ["TrustList"], c.detail
 
 
 def main():

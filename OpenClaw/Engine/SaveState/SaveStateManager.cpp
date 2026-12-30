@@ -15,6 +15,8 @@
 #include "../Events/EventMgr.h"
 #include "../Events/Events.h"
 #include "../UserInterface/HumanView.h"
+#include "../UserInterface/Lang.h"
+#include "../Platform/Platform.h"
 
 namespace
 {
@@ -132,8 +134,22 @@ void SaveStateManager::ShowMessage(const std::string& text)
     }
 }
 
+static bool IsClawDying(const StrongActorPtr& pClaw)
+{
+    if (!pClaw) return true;
+    shared_ptr<ClawControllableComponent> pControl =
+        MakeStrongPtr(pClaw->GetComponent<ClawControllableComponent>(ClawControllableComponent::g_Name));
+    return pControl && pControl->IsDying();
+}
+
 bool SaveStateManager::OnGameStep(BaseGameLogic* pLogic, uint32_t msDiff)
 {
+    if (m_bSaveRequested && IsClawDying(pLogic->GetClawActor()))
+    {
+        // (it would replace a good save with one that only dies again)
+        m_bSaveRequested = false;
+        ShowMessage(Lang::Tr("Teraz nie można zapisać", "Cannot save now"));
+    }
     if (m_bSaveRequested)
     {
         m_bSaveRequested = false;
@@ -142,13 +158,13 @@ bool SaveStateManager::OnGameStep(BaseGameLogic* pLogic, uint32_t msDiff)
         if (Capture(pLogic, *pSnapshot))
         {
             m_pQuickSave = std::move(pSnapshot);
-            LOG("Quick save: " + ToStr((int)m_pQuickSave->actors.size()) + " actors, " +
+            LOG_WARNING("Quick save: " + ToStr((int)m_pQuickSave->actors.size()) + " actors, " +
                 ToStr((int)m_pQuickSave->data.size()) + " bytes, " + ToStr((int)(SDL_GetTicks() - start)) + " ms");
-            ShowMessage("Zapisano");
+            ShowMessage(Lang::Tr("Zapisano", "Game saved"));
         }
         else if (LuaLevel::IsLoaded())
         {
-            ShowMessage("Bez zapisu na poziomie ze skryptami");
+            ShowMessage(Lang::Tr("Bez zapisu na poziomie ze skryptami", "No quick save in levels with scripts"));
         }
     }
 
@@ -162,16 +178,18 @@ bool SaveStateManager::OnGameStep(BaseGameLogic* pLogic, uint32_t msDiff)
             {
                 m_History.clear();
                 m_SinceLastHistoryMs = 0;
-                LOG("Quick load: " + ToStr((int)(SDL_GetTicks() - start)) + " ms");
-                ShowMessage("Wczytano");
+                LOG_WARNING("Quick load: " + ToStr((int)(SDL_GetTicks() - start)) + " ms");
+                ShowMessage(Lang::Tr("Wczytano", "Game loaded"));
                 return true;
             }
         }
         else
         {
-            ShowMessage("Brak zapisu");
+            ShowMessage(Lang::Tr("Brak zapisu", "No quick save yet"));
         }
     }
+
+    if (!Platform::SupportsRewind()) return false;
 
     if (m_bRewindHeld)
     {

@@ -1,4 +1,8 @@
 #pragma once
+// RECLAW_VITA_TEST: a PC build with the PS Vita's choices below, for trying them.
+#if defined(__vita__) || defined(RECLAW_VITA_TEST)
+#define RECLAW_LIKE_VITA 1
+#endif
 // ReClaw: what each console port turns on, in one place (instead of the same
 // list of platforms repeated through the engine). Included by SharedDefines.h.
 
@@ -17,8 +21,33 @@
 // Own WAV decoder (SDL's resampler took 15-225 ms a sound on these CPUs),
 // decoded sizes estimated from the header, slow file loads logged. PS2 too:
 // SDL_mixer kept a buffer 4x the WAV for every 8-bit sound (twice the PCM).
-#if defined(__3DS__) || defined(__PSL1GHT__) || defined(RECLAW_PS2) || defined(RECLAW_PSP) || defined(RECLAW_WII)
+#if defined(RECLAW_LIKE_VITA) || defined(__3DS__) || defined(__PSL1GHT__) || defined(RECLAW_PS2) || defined(RECLAW_PSP) || defined(RECLAW_WII)
 #define RECLAW_FAST_WAV 1
+#endif
+
+// reclaw.log and the saves are written to the memory card by threads of their
+// own: the game stood still for every line and at every checkpoint flag.
+#if defined(RECLAW_LIKE_VITA) || defined(__3DS__)
+#define RECLAW_ASYNC_FILES 1
+#endif
+
+// Ambient sounds get quieter with the distance through their channel's volume,
+// not SDL_mixer's distance effect (that one waits for the audio thread).
+#if defined(RECLAW_LIKE_VITA) || defined(__3DS__) || defined(__PSL1GHT__)
+#define RECLAW_AMBIENT_BY_VOLUME 1
+#endif
+
+// The sounds and pictures every level shares (Claw's, treasure, explosions) are
+// read with the level, not from the memory card when first needed (~5 MB).
+#if defined(RECLAW_LIKE_VITA)
+#define RECLAW_PRELOAD_SHARED 1
+#endif
+
+// Quick save and quick load are on for everyone. There is no L2 / R2: hold R and
+// press triangle (save) or square (load). No rewind: it copies the whole level's
+// state four times a second.
+#if defined(RECLAW_LIKE_VITA)
+#define RECLAW_QUICK_SAVE_COMBO 1
 #endif
 
 // Box2D with its recommended solver iterations (8 / 3 instead of 10 / 8).

@@ -11,11 +11,16 @@
 //
 // Blocking; A skips to the rolled-up phase, B / + skips it entirely.
 
+#include <functional>
+
 struct SDL_Renderer;
 
 namespace TitleScroll
 {
-    void Play(SDL_Renderer* pRenderer);
+    // whileOpen: slow work (building the menu), done once while the open map
+    // stands still on the screen, so nothing stops between the map rolling up
+    // and the menu unrolling. Not called when the title is not shown.
+    void Play(SDL_Renderer* pRenderer, std::function<void()> whileOpen = nullptr);
 
     // The main menu unrolling after the title (drawn over each frame of the
     // menu until it is open; UNROLL sound).

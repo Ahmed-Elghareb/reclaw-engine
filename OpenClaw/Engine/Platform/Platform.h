@@ -87,7 +87,7 @@ namespace Platform
     // 3DS: level music on by default only on a New 3DS (its synthesizer runs
     // on the third core there); port_settings.txt "music=" overrides it.
     bool LevelMusicOn();
-    // Writes out the log lines still in memory (3DS: written every half second).
+    // Writes out the log lines still in memory (3DS, Vita: written every half second).
     // PS3: this session's log copied to a USB stick (reclaw.log), if one is in.
     void CopyLogToUsb();
     void FlushLog();
@@ -95,6 +95,8 @@ namespace Platform
     // Save states (ZL/ZR) and rewind (hold R). On for now everywhere; to be
     // checked on PS Vita and 3DS and turned off there if they are too slow.
     bool SupportsSaveStates();
+    // Rewind keeps a copy of the level's state every 250 ms; quick save only one.
+    bool SupportsRewind();
 
     // Logical size of the game view (the engine renders at this size and
     // the result is scaled to the screen).

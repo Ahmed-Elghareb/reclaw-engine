@@ -467,6 +467,7 @@ void BaseGameApp::Terminate() {
   STARTUP_TRACE("Terminate");
   LOG("Terminating...");
 
+  BaseGameLogic::FinishSaves();
   RemoveAllDelegates();
 
   // Shutdown graphics system

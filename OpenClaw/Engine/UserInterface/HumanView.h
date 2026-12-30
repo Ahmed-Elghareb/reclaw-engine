@@ -50,6 +50,8 @@ public:
     shared_ptr<Scene> GetScene() const { return m_pScene; }
 
     bool EnterMenu(TiXmlElement* pMenuData);
+    // Builds the main menu, silent and not shown; EnterMenu then only shows it.
+    void PrepareMenu(TiXmlElement* pMenuData);
     void LoadScoreScreen(TiXmlElement* pScoreScreenRootElem);
     bool LoadGame(TiXmlElement* pLevelXmlElem, LevelData* pLevelData);
 
@@ -216,6 +218,7 @@ protected:
     std::string m_CurrentLevelMusic;
 
     std::vector<shared_ptr<Image>> m_CursorFrames;
+    void LoadCursorFrames();
     int m_CursorFrameIdx;
     uint32 m_CursorAccumMs;
 

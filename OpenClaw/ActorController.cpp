@@ -593,6 +593,22 @@ bool ActorController::OnPress(int id, const Touch_PressEvent &evt, bool start) {
 
 bool ActorController::VOnGamepadButtonDown(GamepadButton button, float value)
 {
+#if defined(RECLAW_QUICK_SAVE_COMBO)
+    // R held + triangle: quick save, R held + square: quick load
+    if (button == GamepadButton::RightBumper) { m_bQuickSaveHeld = true; return true; }
+    if (m_bQuickSaveHeld && button == GamepadButton::Y)
+    {
+        m_bQuickSaveDown = true;
+        SaveStateManager::Get()->RequestSave();
+        return true;
+    }
+    if (m_bQuickSaveHeld && button == GamepadButton::X)
+    {
+        m_bQuickLoadDown = true;
+        SaveStateManager::Get()->RequestLoad();
+        return true;
+    }
+#endif
     if (m_pControlledObject) CountInputPress(m_pControlledObject->VGetProperties()->GetActorId());
 
     switch (button)
@@ -653,6 +669,11 @@ bool ActorController::VOnGamepadButtonDown(GamepadButton button, float value)
 
 bool ActorController::VOnGamepadButtonUp(GamepadButton button)
 {
+#if defined(RECLAW_QUICK_SAVE_COMBO)
+    if (button == GamepadButton::RightBumper) { m_bQuickSaveHeld = false; return true; }
+    if (button == GamepadButton::Y && m_bQuickSaveDown) { m_bQuickSaveDown = false; return true; }
+    if (button == GamepadButton::X && m_bQuickLoadDown) { m_bQuickLoadDown = false; return true; }
+#endif
     switch (button)
     {
         case GamepadButton::A:

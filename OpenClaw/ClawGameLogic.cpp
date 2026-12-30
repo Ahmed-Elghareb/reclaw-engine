@@ -458,7 +458,7 @@ void ClawGameLogic::CheckpointReachedDelegate(IEventDataPtr pEventData)
             TiXmlDocument saveGamesDoc;
             saveGamesDoc.LinkEndChild(m_pGameSaveMgr->ToXml());
             std::string savesFilePath = g_pApp->GetGameConfig()->userDirectory + Difficulty::SavesFile(g_pApp->GetGameConfig()->savesFile);
-            if (!getenv("RECLAW_NO_SAVES")) saveGamesDoc.SaveFile(savesFilePath.c_str());
+            WriteSavesFile(saveGamesDoc, savesFilePath);
         }
     }
 }

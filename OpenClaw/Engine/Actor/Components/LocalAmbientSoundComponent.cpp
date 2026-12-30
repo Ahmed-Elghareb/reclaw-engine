@@ -143,7 +143,7 @@ void LocalAmbientSoundComponent::StopAmbientSound()
     }
 
     Mix_HaltChannel(m_SoundChannel);
-#if defined(__PSL1GHT__) || defined(__3DS__)
+#if defined(RECLAW_AMBIENT_BY_VOLUME)
     Mix_Volume(m_SoundChannel, MIX_MAX_VOLUME);   // the channel is shared with other sounds
 #endif
     m_SoundChannel = -1;
@@ -178,7 +178,7 @@ void LocalAmbientSoundComponent::UpdateAmbientSound()
     }
     m_LastDistance = sdlDistance;
     m_LastDistanceTick = now;
-#if defined(__PSL1GHT__) || defined(__3DS__)
+#if defined(RECLAW_AMBIENT_BY_VOLUME)
     // The channel's volume instead of SDL_mixer's distance effect: no lock
     // on the mixer (the game thread waited for the audio thread and the
     // other way round - the sound crackled near ambient sounds) and no extra

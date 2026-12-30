@@ -17,6 +17,7 @@
 #include <exception>
 #include <new>
 #include <string>
+#include "../PortFeatures.h"
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -205,13 +206,15 @@ namespace
     }
 #endif
 
-#if defined(__3DS__)
+#if defined(RECLAW_ASYNC_FILES)
     // 3DS: writing a line to the SD card and flushing it took ~15 ms, a
-    // visible hitch for every log line during play. Lines go to memory; a
+    // visible hitch for every log line during play (the Vita writes about ten
+    // lines every 5 seconds). Lines go to memory; a
     // thread of its own writes them out every half second (and at exit or a
     // fatal error, FlushLog). A crash loses at most the last half second.
     SDL_mutex* g_pLogMutex = nullptr;
-    std::string g_LogPending;
+    // (never freed: the thread still runs while the program ends)
+    std::string& g_LogPending = *new std::string;
     bool g_LogThreadStarted = false;
 
     void WriteLogPending()
@@ -245,10 +248,9 @@ namespace
     {
         static const char* kPrefix[] = { "", "VERBOSE: ", "DEBUG: ", "INFO: ", "WARN: ", "ERROR: ", "CRITICAL: " };
         const char* prefix = (priority > 0 && priority < SDL_NUM_LOG_PRIORITIES) ? kPrefix[priority] : "";
-#if defined(__3DS__)
+#if defined(RECLAW_ASYNC_FILES)
         if (g_pLogFile)
         {
-            if (!g_pLogMutex) g_pLogMutex = SDL_CreateMutex();
             if (g_pLogMutex)
             {
                 SDL_LockMutex(g_pLogMutex);
@@ -668,6 +670,13 @@ namespace Platform
 #endif
             g_pLogFile = fopen((g_DataDir + "reclaw.log").c_str(), "w");
             BOOT_MARK(g_pLogFile ? "8 log open (the rest is in save/reclaw.log)" : "8 log could NOT be opened");
+#if defined(RECLAW_ASYNC_FILES)
+            // (made here, before any other thread writes a line)
+            if (!g_pLogMutex) g_pLogMutex = SDL_CreateMutex();
+            // However the game ends (e.g. an error while starting), its last lines
+            // are written
+            std::atexit([]() { Platform::FlushLog(); });
+#endif
             SDL_LogSetOutputFunction(&ConsoleLogOutput, NULL);
             SDL_LogSetAllPriority(SDL_LOG_PRIORITY_INFO);
             SDL_Log("ReClaw " RECLAW_VERSION " " RECLAW_STAGE_EN " for %s - log started", Name());
@@ -884,7 +893,7 @@ namespace Platform
 
     void FlushLog()
     {
-#if defined(__3DS__)
+#if defined(RECLAW_ASYNC_FILES)
         if (g_pLogMutex) WriteLogPending();
 #endif
         if (g_pLogFile) fflush(g_pLogFile);
@@ -930,7 +939,18 @@ namespace Platform
         // ran out right after loading and the game ended on a black screen.
         return false;
 #endif
+#if defined(RECLAW_QUICK_SAVE_COMBO)
+        return true;
+#endif
         return PortSettings::GetBool("experimental", false);
+    }
+
+    bool SupportsRewind()
+    {
+#if defined(RECLAW_QUICK_SAVE_COMBO)
+        return false;
+#endif
+        return SupportsSaveStates();
     }
 
     void DefaultRenderSize(int& width, int& height)

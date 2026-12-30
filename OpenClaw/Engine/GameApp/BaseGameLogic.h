@@ -67,6 +67,10 @@ public:
     virtual bool VLoadGame(const char* xmlLevelResource);
     virtual bool VLoadScoreScreen(const char* xmlScoreScreenResource);
     virtual bool VEnterMenu(const char* xmlMenuResource);
+    // Builds the main menu without showing it (VEnterMenu then takes no time)
+    void PrepareMenu(const char* xmlMenuResource);
+    static void FinishSaves();
+    static void WriteSavesFile(TiXmlDocument& doc, const std::string& path);
     virtual void VPlayCutscene(const std::string& videoSource);
     virtual void VSetProxy();
 

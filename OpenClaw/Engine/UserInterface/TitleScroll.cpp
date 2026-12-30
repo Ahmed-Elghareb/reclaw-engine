@@ -545,7 +545,7 @@ namespace TitleScroll
         SDL_RenderSetScale(r, sx, sy);
     }
 
-    void Play(SDL_Renderer* r)
+    void Play(SDL_Renderer* r, std::function<void()> whileOpen)
     {
 #if defined(RECLAW_LOWMEM)
         // PS2, Dreamcast: no unrolling scroll before the menu (big pictures
@@ -633,7 +633,18 @@ namespace TitleScroll
         {
             if (!BlockingInput::AppAlive()) break;
             int input = MoviePlayer::PollSkipInput();
-            if (input == 2) break;
+            if (input == 2)
+            {
+                // (left out: the menu still has to be built, with the map open)
+                if (whileOpen)
+                {
+                    DrawFrame(r, v, scaledTitle, left, right, paper, 1.0);
+                    whileOpen();
+                    whileOpen = nullptr;
+                    SDL_SetRenderTarget(r, NULL);
+                }
+                break;
+            }
             Uint32 now = SDL_GetTicks();
             double t;
             switch (phase)
@@ -643,10 +654,12 @@ namespace TitleScroll
                     open = EaseOut(t);
                     if (t >= 1.0 || input == 1)
                     {
+                        // (skipped: open for one frame, and while the menu is built)
                         open = 1.0;
-                        phase = (input == 1) ? RollUp : Hold;
+                        phase = Hold;
                         phaseStart = now;
-                        if (phase == Hold)
+                        if (input == 1) holdMs = 0;
+                        else
                         {
                             // Stay open for the title melody, roll up as it ends.
                             STARTUP_TRACE("title scroll: melody");
@@ -654,10 +667,6 @@ namespace TitleScroll
                             STARTUP_TRACE("title scroll: melody started");
                             if (melodyMs > 0)
                                 holdMs = std::max(kMinHoldMs, melodyMs > kRollUpBeforeEndMs ? melodyMs - kRollUpBeforeEndMs : 0);
-                        }
-                        else
-                        {
-                            PlaySound(kRollUpSound);
                         }
                     }
                     break;
@@ -681,6 +690,14 @@ namespace TitleScroll
             if (traceFrames < 2) STARTUP_TRACE("title scroll: drawing a frame, open " + std::to_string((int)(100 * open)) + " %");
             DrawFrame(r, v, scaledTitle, left, right, paper, open);
             if (traceFrames < 2) { ++traceFrames; STARTUP_TRACE("title scroll: frame drawn"); }
+            if (phase == Hold && whileOpen)
+            {
+                STARTUP_TRACE("title scroll: open, building the menu");
+                whileOpen();
+                whileOpen = nullptr;
+                SDL_SetRenderTarget(r, NULL);
+                STARTUP_TRACE("title scroll: menu built");
+            }
             Uint32 spent = SDL_GetTicks() - frameStart;
 #if defined(RECLAW_GPU)
             // (the 3DS's GPU drawing waits for the screen's refresh itself)
@@ -697,9 +714,12 @@ namespace TitleScroll
         // (the last frame stays on the screen, the closed rolls on black: the menu
         // starts to unroll from just that)
         SDL_DestroyTexture(scaledTitle);
-        if (left.tex) SDL_DestroyTexture(left.tex);
-        if (right.tex) SDL_DestroyTexture(right.tex);
-        SDL_FreeSurface(paper);
+        // (the menu unrolls with the same rolls: nothing to load for it)
+        FreeMenuRolls();
+        g_MenuPaper = paper;
+        g_MenuLeft = left;
+        g_MenuRight = right;
+        g_MenuRollRenderer = r;
         SDL_SetRenderTarget(r, pPrevTarget);
         MoviePlayer::FlushSkipInput();
         STARTUP_TRACE("title scroll: done");
@@ -713,7 +733,7 @@ namespace TitleScroll
 
 namespace TitleScroll
 {
-    void Play(SDL_Renderer*) { }
+    void Play(SDL_Renderer*, std::function<void()>) { }
     void StartMenuUnroll() { }
     void RenderMenuUnroll(SDL_Renderer*) { }
 }

@@ -12,10 +12,21 @@ A personal fork of [ReClaw](https://github.com/eHerbaciarz/reclaw-engine) by Her
 | Menu text has a shadow from the start (Options > Graphics > Font: Shaded). ReClaw starts with Classic. A font already chosen on the console is kept | `OpenClaw/Engine/UserInterface/GameFont.cpp` |
 | The menu over a paused movie follows the same font setting: a shadow with Shaded and ReClaw, none with Classic | `OpenClaw/Engine/Video/Native/MovieMenu.cpp` |
 | Options > Check for updates: downloads the newest build from this project's releases and restarts the game | `OpenClaw/Engine/Update/`, `Build_Release/ASSETS/MENU.xml` |
+| Quick save and quick load in a level: hold R, then triangle saves and square loads. See below | `OpenClaw/ActorController.cpp`, `OpenClaw/Engine/SaveState/` |
+| The main menu is built while the title map is open. ReClaw built it after the map had rolled up, and the closed rolls stood still meanwhile | `OpenClaw/Engine/UserInterface/TitleScroll.cpp` |
+| Fixes for stutter that ReClaw has only on the 3DS and PS3: `reclaw.log` and the saves are written in the background, sounds are decoded faster, ambient sounds do not wait for the audio thread. New here: the sounds and pictures all levels share are loaded with the level | `OpenClaw/Engine/PortFeatures.h` lists the switches |
 | GitHub builds only the Vita package from this branch, and publishes each build as a release | `.github/workflows/vita.yml`, `ports.yml`, `switch.yml` |
 | Git ignores game data, the pictures and `.vpk` files | `.gitignore` |
 
 The app ID is still `RCLW00001`. It replaces ReClaw on the Vita and uses the same saves in `ux0:data/reclaw/save/`.
+
+## Quick save
+
+There is one quick save. It holds the whole level: Claw, enemies, treasure, score, lives and ammunition. It stays in memory, so it is gone after leaving the level or closing the game. The game's own saves at the checkpoint flags work as before. Saving is refused while Claw is dying, and quick save is off in races, boss modes and custom levels with scripts. Loading works while Claw is dying too: the life is not lost (in ReClaw the old fall went on after the load and took it).
+
+ReClaw's rewind is off on the Vita. It copies the level's state four times a second.
+
+To try the Vita's choices in a computer build, compile with `-DRECLAW_VITA_TEST`.
 
 ## What is not in this repository
 

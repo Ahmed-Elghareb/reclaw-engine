@@ -62,6 +62,12 @@ private:
     bool m_bWasMovingX = false;
     bool m_bDuelStationary = false;
 
+    // Quick save combination (RECLAW_QUICK_SAVE_COMBO): R held, and which of its
+    // two buttons are down (letting them go must not throw a keg or strike)
+    bool m_bQuickSaveHeld = false;
+    bool m_bQuickSaveDown = false;
+    bool m_bQuickLoadDown = false;
+
     // Gamepad analog stick state
     float m_GamepadMoveX = 0.0f;
     float m_GamepadMoveY = 0.0f;

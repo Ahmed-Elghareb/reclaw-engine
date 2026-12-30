@@ -11,6 +11,9 @@
 #include "../Events/EventMgr.h"
 #include "../Events/Events.h"
 
+#include "../GameApp/BaseGameApp.h"
+#include "../UserInterface/HumanView.h"
+#include "../Scene/SceneNodes.h"
 #include "../Actor/Actor.h"
 #include "../Actor/Components/PositionComponent.h"
 #include "../Actor/Components/PhysicsComponent.h"
@@ -115,6 +118,21 @@ void ClawControllableComponent::VSerializeState(StateArchive& ar)
     ar(m_bLiftHeld);
     ar(m_LiftChargeMs);
     ar(m_OneShotAnimLeftMs);
+
+    // The falling death. (Not kept before: a game loaded while Claw was
+    // falling had him alive, but the old fall went on and took a life.)
+    ar(m_bDeathFall);
+    ar(m_DeathFallSpeed);
+    ar(m_DeathFallTime);
+    ar(m_DeathPosition);
+    if (ar.IsLoading())
+    {
+        // the camera stands still only during that fall
+        if (HumanView* pView = g_pApp->GetHumanView())
+        {
+            if (shared_ptr<CameraNode> pCamera = pView->GetCamera()) pCamera->SetHold(m_bDeathFall);
+        }
+    }
 }
 
 void Animation::SerializeState(StateArchive& ar)

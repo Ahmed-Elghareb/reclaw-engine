@@ -325,18 +325,7 @@ void HumanView::VOnRender(uint32 msDiff)
             TouchPad::Render(renderer);
 
             // Lazy-load cursor frames on first render (resource cache is guaranteed ready by then)
-            if (m_CursorFrames.empty())
-            {
-                for (int i = 1; i <= 19; i++)
-                {
-                    char path[64];
-                    snprintf(path, sizeof(path), "/states/menu/images/cursor/cursor%02d.pcx", i);
-                    // PCX palette index 0 = magenta-pink (R=255, G=0, B=132) — use as color key
-                    shared_ptr<Image> pFrame = PcxResourceLoader::LoadAndReturnImage(path, true, { 255, 0, 132, 0 });
-                    if (pFrame)
-                        m_CursorFrames.push_back(pFrame);
-                }
-            }
+            LoadCursorFrames();
 
             // Draw the custom cursor only when a menu is active (main/loading menu
             // or the in-game quick menu) — IsMenuActive() is the shared source of
@@ -798,6 +787,29 @@ bool HumanView::VOnGamepadEvent(const AppEvent& evt)
 void HumanView::VOnLostDevice()
 {
 
+}
+
+void HumanView::LoadCursorFrames()
+{
+    if (!m_CursorFrames.empty()) return;
+    for (int i = 1; i <= 19; i++)
+    {
+        char path[64];
+        snprintf(path, sizeof(path), "/states/menu/images/cursor/cursor%02d.pcx", i);
+        // PCX palette index 0 = magenta-pink (R=255, G=0, B=132) — use as color key
+        shared_ptr<Image> pFrame = PcxResourceLoader::LoadAndReturnImage(path, true, { 255, 0, 132, 0 });
+        if (pFrame)
+            m_CursorFrames.push_back(pFrame);
+    }
+}
+
+void HumanView::PrepareMenu(TiXmlElement* pMenuData)
+{
+    if (m_pMenu) return;
+    shared_ptr<ScreenElementMenu> pMenu(new ScreenElementMenu(g_pApp->GetRenderer()));
+    // (failed: EnterMenu builds it again and says what is wrong)
+    if (pMenu->Initialize(pMenuData, false)) m_pMenu = pMenu;
+    LoadCursorFrames();
 }
 
 bool HumanView::EnterMenu(TiXmlElement* pMenuData)
@@ -1823,6 +1835,7 @@ void HumanView::PersistSavesToFile()
     TiXmlDocument saveGamesDoc;
     saveGamesDoc.LinkEndChild(pSaveMgr->ToXml());
     std::string savesFilePath = g_pApp->GetGameConfig()->userDirectory + Difficulty::SavesFile(g_pApp->GetGameConfig()->savesFile);
+    BaseGameLogic::FinishSaves();   // (one still being written would bring the old saves back)
     if (!saveGamesDoc.SaveFile(savesFilePath.c_str()))
     {
         LOG_ERROR("Failed to write saves file: " + savesFilePath);

@@ -146,7 +146,8 @@ public:
 
     virtual bool VOnEvent(SDL_Event& evt);
 
-    bool Initialize(TiXmlElement* pElem);
+    // (startMusic: not when the menu is built before it is shown)
+    bool Initialize(TiXmlElement* pElem, bool startMusic = true);
 
     // (Re)starts the menu background music. Called on first init and whenever we
     // re-enter the menu (the menu object is created once and reused, so the music

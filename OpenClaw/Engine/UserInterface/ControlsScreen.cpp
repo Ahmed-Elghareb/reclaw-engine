@@ -99,7 +99,9 @@ namespace ControlsScreen
         const Style* style = &kStyles[0];
         for (const Style& s : kStyles) if (styleName == s.name) { style = &s; break; }
         const char* const* b = style->b;
+#if !defined(RECLAW_QUICK_SAVE_COMBO)
         const bool experimental = Platform::SupportsSaveStates();   // (experimental=1, not on PS2, PSP, Wii...)
+#endif
 
         struct Row { std::vector<std::string> keys; const char* text; };
         std::vector<Row> left = {
@@ -118,12 +120,18 @@ namespace ControlsScreen
             { { b[8] }, Lang::Tr("PAUZA I MENU", "PAUSE AND MENU") },
             { { b[9] }, Lang::Tr("MAPA POZIOMU", "LEVEL MAP") },
         };
+#if defined(RECLAW_QUICK_SAVE_COMBO)
+        // (R held and a second button: ActorController)
+        right.push_back({ { b[7], b[3] }, Lang::Tr("SZYBKI ZAPIS", "QUICK SAVE") });
+        right.push_back({ { b[7], b[2] }, Lang::Tr("SZYBKIE WCZYTANIE", "QUICK LOAD") });
+#else
         if (experimental)
         {
             right.push_back({ { b[5] }, Lang::Tr("SZYBKI ZAPIS", "QUICK SAVE") });
             right.push_back({ { b[6] }, Lang::Tr("SZYBKIE WCZYTANIE", "QUICK LOAD") });
             right.push_back({ { b[7] }, Lang::Tr("PRZYTRZYMAJ DO COFANIA CZASU", "HOLD TO REWIND") });
         }
+#endif
         right.push_back({ { b[10], b[11] }, Lang::Tr("WYBÓR I POWRÓT W MENU", "SELECT AND BACK IN MENUS") });
 
         const int rowsMax = (int)std::max(left.size(), right.size());

@@ -953,7 +953,7 @@ void ScreenElementMenu::PlayBackgroundMusic()
         new EventData_Request_Play_Sound(soundInfo)));
 }
 
-bool ScreenElementMenu::Initialize(TiXmlElement* pElem)
+bool ScreenElementMenu::Initialize(TiXmlElement* pElem, bool startMusic)
 {
     assert(m_pRenderer != NULL);
 
@@ -1103,7 +1103,7 @@ bool ScreenElementMenu::Initialize(TiXmlElement* pElem)
     }
 
     STARTUP_TRACE("menu: built");
-    PlayBackgroundMusic();
+    if (startMusic) PlayBackgroundMusic();
     return true;
 }
 

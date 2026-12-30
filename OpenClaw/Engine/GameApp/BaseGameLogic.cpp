@@ -112,33 +112,57 @@ BaseGameLogic::~BaseGameLogic()
 }
 
 
-// Writes the saves file. 3DS: in a thread of its own (writing it to the SD
+#if defined(RECLAW_ASYNC_FILES)
+static SDL_atomic_t s_SavesPending;   // saves files still being written
+#endif
+
+// Waits until the saves are on the memory card (quitting, reading them again).
+void BaseGameLogic::FinishSaves()
+{
+#if defined(RECLAW_ASYNC_FILES)
+    for (int i = 0; i < 500 && SDL_AtomicGet(&s_SavesPending) > 0; ++i) SDL_Delay(10);
+#endif
+}
+
+// Writes the saves file. 3DS, Vita: in a thread of its own (writing it to the SD
 // card took ~100 ms: a stutter at every checkpoint flag); the text is made
 // here, writes keep their order.
-static void WriteSavesFile(TiXmlDocument& doc, const std::string& path)
+void BaseGameLogic::WriteSavesFile(TiXmlDocument& doc, const std::string& path)
 {
     if (getenv("RECLAW_NO_SAVES")) return;
-#if defined(__3DS__)
+#if defined(RECLAW_ASYNC_FILES)
     TiXmlPrinter printer;
     doc.Accept(&printer);
-    struct Job { std::string path, text; };
+    struct Job { std::string path, text; unsigned number; };
     static SDL_mutex* s_pLock = SDL_CreateMutex();
-    Job* job = new Job{ path, std::string("<?xml version=\"1.0\" ?>\n") + printer.CStr() };
+    static unsigned s_Number = 0;
+    // (the last one written to each file: two threads may get here in the wrong order)
+    static std::map<std::string, unsigned>& s_Written = *new std::map<std::string, unsigned>;
+    Job* job = new Job{ path, std::string("<?xml version=\"1.0\" ?>\n") + printer.CStr(), ++s_Number };
     auto run = [](void* p) -> int {
         Job* j = (Job*)p;
         SDL_SetThreadPriority(SDL_THREAD_PRIORITY_LOW);
         SDL_LockMutex(s_pLock);
         const std::string tmp = j->path + ".tmp";
-        if (FILE* f = fopen(tmp.c_str(), "wb"))
+        unsigned& written = s_Written[j->path];
+        FILE* f = j->number > written ? fopen(tmp.c_str(), "wb") : nullptr;
+        if (f)
         {
             const bool ok = fwrite(j->text.data(), 1, j->text.size(), f) == j->text.size();
             fclose(f);
-            if (ok) { std::remove(j->path.c_str()); std::rename(tmp.c_str(), j->path.c_str()); }
+            if (ok)
+            {
+                std::remove(j->path.c_str());
+                std::rename(tmp.c_str(), j->path.c_str());
+                written = j->number;
+            }
         }
         SDL_UnlockMutex(s_pLock);
         delete j;
+        SDL_AtomicAdd(&s_SavesPending, -1);
         return 0;
     };
+    SDL_AtomicAdd(&s_SavesPending, 1);
     if (SDL_Thread* t = SDL_CreateThread(run, "saves", job)) { SDL_DetachThread(t); return; }
     run(job);
 #else
@@ -244,6 +268,16 @@ bool BaseGameLogic::ReloadSaves()
     // Native platform: load from XML file
     std::string savesFilePath = g_pApp->GetGameConfig()->userDirectory + Difficulty::SavesFile(g_pApp->GetGameConfig()->savesFile);
 
+#if defined(RECLAW_ASYNC_FILES)
+    // The game closed between "old file removed" and "new file renamed": the
+    // new one is complete under its temporary name.
+    FinishSaves();
+    if (!std::ifstream(savesFilePath).good() && std::ifstream(savesFilePath + ".tmp").good())
+    {
+        LOG_WARNING("Saves: taken from " + savesFilePath + ".tmp");
+        std::rename((savesFilePath + ".tmp").c_str(), savesFilePath.c_str());
+    }
+#endif
     TiXmlDocument gameSaves(savesFilePath.c_str());
     gameSaves.LoadFile();
     bool startFresh = false;
@@ -309,6 +343,16 @@ std::string BaseGameLogic::GetActorXml(uint32 actorId)
     }
 
     return "";
+}
+
+void BaseGameLogic::PrepareMenu(const char* xmlMenuResource)
+{
+    TiXmlElement* pMenuRoot = XmlResourceLoader::LoadAndReturnRootXmlElement(xmlMenuResource);
+    HumanView* pView = g_pApp->GetHumanView();
+    if (!pMenuRoot || !pView) return;   // (VEnterMenu reports what is wrong)
+    const Uint32 t0 = SDL_GetTicks();
+    pView->PrepareMenu(pMenuRoot);
+    LOG_WARNING(std::string("menu ") + xmlMenuResource + " built ahead in " + std::to_string(SDL_GetTicks() - t0) + " ms");
 }
 
 bool BaseGameLogic::VEnterMenu(const char* xmlMenuResource)
@@ -813,6 +857,13 @@ bool BaseGameLogic::VLoadGame(const char* xmlLevelResource)
     // PS2 / Dreamcast: the level's sounds alone ran the memory out)
     {
         std::vector<std::string> files = g_pApp->GetResourceCache()->Match(levelPath);
+#if defined(RECLAW_PRELOAD_SHARED)
+        for (const char* set : { "/CLAW/SOUNDS/*", "/GAME/SOUNDS/*", "/CLAW/IMAGES/*", "/GAME/IMAGES/*" })
+        {
+            const std::vector<std::string> shared = g_pApp->GetResourceCache()->Match(set);
+            files.insert(files.end(), shared.begin(), shared.end());
+        }
+#endif
         for (size_t i = 0; i < files.size(); ++i)
         {
             Resource resource(files[i]);
@@ -1675,7 +1726,9 @@ void BaseGameLogic::VOnUpdate(uint32 msDiff)
                     MoviePlayer::PlayStartupMovies(g_pApp->GetRenderer());
                 }
                 // Title map unrolling, then the menu (from the game's own data).
-                TitleScroll::Play(g_pApp->GetRenderer());
+                // The menu is built while the open map is on the screen: built
+                // after it, the closed rolls stood still for seconds.
+                TitleScroll::Play(g_pApp->GetRenderer(), [this]() { PrepareMenu("MENU.XML"); });
 #endif
                 // If it failed/skipped immediately, it will fall through or we check state
                 if (m_GameState == GameState_Initializing)
